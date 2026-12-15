@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
-import { navCategories } from "@/lib/catalog";
+import { categoryTree, navCategories } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { CartProvider } from "@/components/shop/CartProvider";
 import Tracking from "@/components/shop/Tracking";
@@ -20,10 +20,11 @@ export async function generateMetadata() {
 }
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [{ general, footer }, cats, pages] = await Promise.all([
+  const [{ general, footer }, cats, pages, tree] = await Promise.all([
     getSettings("general", "footer"),
     navCategories(),
     db.page.findMany({ where: { showInFooter: true }, select: { slug: true, title: true }, orderBy: { title: "asc" } }),
+    categoryTree(),
   ]);
   const nav = [
     { href: "/", label: "হোম" },
@@ -35,14 +36,14 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
 
   return (
     <CartProvider>
-      <div style={{ ["--brand" as string]: general.primaryColor }} className="flex min-h-screen flex-col">
+      <div style={{ ["--brand" as string]: general.primaryColor, background: general.backgroundColor || "#ffffff" }} className="flex min-h-screen flex-col">
         <Tracking />
         {general.announcement && (
           <div className="bg-brand px-4 py-1.5 text-center text-xs text-white sm:text-sm">{general.announcement}</div>
         )}
         <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-            <MobileMenu nav={nav} />
+            <MobileMenu nav={nav} tree={tree} />
             <Link href="/" className="flex items-center gap-2 text-xl font-bold text-brand">
               {general.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element

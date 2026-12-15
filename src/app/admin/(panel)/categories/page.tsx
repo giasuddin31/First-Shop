@@ -5,24 +5,29 @@ import Flash, { PageHeader } from "@/components/admin/Flash";
 import SortableList from "@/components/admin/SortableList";
 import { reorderCategories, saveCategory } from "@/app/actions/admin/catalog";
 import { SubmitButton } from "@/components/admin/ui";
+import IconPicker from "@/components/admin/IconPicker";
+import { CategoryIcon } from "@/lib/category-icons";
 
 export const metadata = { title: "ক্যাটাগরি" };
 
 export default async function Categories({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("categories.edit");
   const sp = await searchParams;
-  const cats = await db.category.findMany({ orderBy: { sortOrder: "asc" }, include: { _count: { select: { products: true } } } });
+  const all = await db.category.findMany({ orderBy: { sortOrder: "asc" }, include: { _count: { select: { products: true } }, parent: { select: { name: true } } } });
+  // মূল ক্যাটাগরির ঠিক নিচে তার সাব-ক্যাটাগরি
+  const roots = all.filter((c) => !c.parentId);
+  const cats = [...roots.flatMap((r) => [r, ...all.filter((c) => c.parentId === r.id)]), ...all.filter((c) => c.parentId && !roots.some((r) => r.id === c.parentId))];
   return (
     <div className="max-w-4xl">
       <PageHeader title="ক্যাটাগরি ম্যানেজমেন্ট" />
       <Flash sp={sp} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
-          <p className="mb-2 text-sm text-gray-600">টেনে বা তীর দিয়ে ক্যাটাগরির ক্রম ঠিক করুন (মেনু ও হোমপেজে এই ক্রমে দেখাবে)। ক্যাটাগরিতে ক্লিক করে এডিট ও প্রোডাক্টের সিরিয়াল ঠিক করুন।</p>
+          <p className="mb-2 text-sm text-gray-600">টেনে বা তীর দিয়ে ক্যাটাগরির ক্রম ঠিক করুন (সাইডবার, মেনু ও হোমপেজে এই ক্রমে দেখাবে; সাব-ক্যাটাগরি তার মূল ক্যাটাগরির নিচে)। ক্যাটাগরিতে ক্লিক করে এডিট ও প্রোডাক্টের সিরিয়াল ঠিক করুন।</p>
           <SortableList
             items={cats.map((c) => ({
-              id: c.id, image: c.image,
-              label: <Link href={`/admin/categories/${c.id}`} className="font-medium text-teal-800">{c.name} <span className="text-xs text-gray-500">({c._count.products}টি প্রোডাক্ট){!c.active && " · বন্ধ"}</span></Link>,
+              id: c.id, image: c.icon ? null : c.image,
+              label: <Link href={`/admin/categories/${c.id}`} className={`flex items-center gap-2 font-medium text-teal-800 ${c.parentId ? "pl-6" : ""}`}>{c.parentId && <span className="text-gray-400">↳</span>}{c.icon && <CategoryIcon icon={c.icon} />}{c.name} <span className="text-xs text-gray-500">({c._count.products}টি প্রোডাক্ট){!c.active && " · বন্ধ"}</span></Link>,
             }))}
             onSave={reorderCategories}
           />
@@ -30,6 +35,11 @@ export default async function Categories({ searchParams }: { searchParams: Promi
         <form action={saveCategory} className="card h-fit space-y-3 p-4">
           <h2 className="font-semibold">নতুন ক্যাটাগরি</h2>
           <input name="name" required placeholder="ক্যাটাগরির নাম" className="input" />
+          <select name="parentId" className="input" defaultValue="">
+            <option value="">মূল ক্যাটাগরি</option>
+            {roots.map((r) => <option key={r.id} value={r.id}>সাব-ক্যাটাগরি: {r.name}-এর নিচে</option>)}
+          </select>
+          <IconPicker name="icon" />
           <input type="hidden" name="active" value="on" />
           <SubmitButton>যোগ করুন</SubmitButton>
         </form>

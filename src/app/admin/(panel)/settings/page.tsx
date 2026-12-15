@@ -19,6 +19,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "logo", label: "লোগো", type: "image" },
         { name: "favicon", label: "ফেভিকন (ব্রাউজার ট্যাবের ছোট আইকন)", type: "image" },
         { name: "primaryColor", label: "ব্র্যান্ড কালার", type: "color" },
+        { name: "backgroundColor", label: "পেজের ব্যাকগ্রাউন্ড কালার", type: "color" },
         { name: "announcement", label: "উপরের ঘোষণা বার (খালি রাখলে দেখাবে না)" },
         { name: "headerButtonText", label: "হেডারের অর্ডার বাটনের লেখা" },
         { name: "headerButtonLink", label: "হেডারের অর্ডার বাটনের লিংক", placeholder: "/shop বা /lp/offer" },

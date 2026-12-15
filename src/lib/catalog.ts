@@ -31,6 +31,35 @@ export function inStock(p: { trackStock: boolean; stock: number; allowBackorder:
   return !p.trackStock || p.allowBackorder || p.stock > 0;
 }
 
+/** মূল ক্যাটাগরিগুলো (সাব-ক্যাটাগরি বাদে) — মেনু, হোমপেজ, ফুটার */
 export function navCategories() {
-  return db.category.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { name: true, slug: true, image: true, id: true } });
+  return db.category.findMany({ where: { active: true, parentId: null }, orderBy: { sortOrder: "asc" }, select: { name: true, slug: true, image: true, icon: true, id: true } });
+}
+
+export type CategoryNode = { id: string; name: string; slug: string; icon: string | null; image: string | null; children: CategoryNode[] };
+
+/** সাইডবারের জন্য ক্যাটাগরি গাছ (মূল → সাব) */
+export async function categoryTree(): Promise<CategoryNode[]> {
+  const all = await db.category.findMany({
+    where: { active: true },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, slug: true, icon: true, image: true, parentId: true },
+  });
+  const byId = new Map(all.map((c) => [c.id, { id: c.id, name: c.name, slug: c.slug, icon: c.icon, image: c.image, children: [] as CategoryNode[] }]));
+  const roots: CategoryNode[] = [];
+  for (const c of all) {
+    const node = byId.get(c.id)!;
+    const parent = c.parentId ? byId.get(c.parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else if (!c.parentId) roots.push(node);
+  }
+  return roots;
+}
+
+/** একটা ক্যাটাগরি ও তার সব সাব-ক্যাটাগরির id (ক্যাটাগরি পেজে সাব-ক্যাটাগরির প্রোডাক্টও দেখাতে) */
+export async function categoryWithDescendants(id: string): Promise<string[]> {
+  const all = await db.category.findMany({ where: { active: true }, select: { id: true, parentId: true } });
+  const out = [id];
+  for (let i = 0; i < out.length; i++) for (const c of all) if (c.parentId === out[i] && !out.includes(c.id)) out.push(c.id);
+  return out;
 }

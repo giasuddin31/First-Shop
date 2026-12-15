@@ -7,11 +7,12 @@ import type { Prisma } from "@/generated/prisma/client";
 export type ListingParams = { q?: string; min?: string; max?: string; sort?: string; cat?: string };
 
 /** সার্চ + ফিল্টার (ক্যাটাগরি/দাম) সহ প্রোডাক্ট লিস্ট। ডিফল্ট ক্রম = অ্যাডমিনের ম্যানুয়াল সিরিয়াল */
-export default async function ProductListing({ params, categoryId, basePath }: { params: ListingParams; categoryId?: string; basePath: string }) {
+export default async function ProductListing({ params, categoryId, categoryIds, basePath }: { params: ListingParams; categoryId?: string; categoryIds?: string[]; basePath: string }) {
   const where: Prisma.ProductWhereInput = { active: true };
   const catSlug = params.cat;
-  if (categoryId) where.categoryId = categoryId;
-  else if (catSlug) where.category = { slug: catSlug };
+  // ক্যাটাগরি পেজে সাব-ক্যাটাগরির প্রোডাক্টও আসে
+  if (categoryId) where.categoryId = categoryIds?.length ? { in: categoryIds } : categoryId;
+  else if (catSlug) where.category = { OR: [{ slug: catSlug }, { parent: { slug: catSlug } }] };
   if (params.q) where.OR = [{ name: { contains: params.q, mode: "insensitive" } }, { sku: { contains: params.q, mode: "insensitive" } }];
   const min = Number(params.min) || 0;
   const max = Number(params.max) || 0;
@@ -26,7 +27,7 @@ export default async function ProductListing({ params, categoryId, basePath }: {
 
   const [products, cats] = await Promise.all([
     db.product.findMany({ where, orderBy, take: 120, select: cardSelect }),
-    categoryId ? Promise.resolve([]) : db.category.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true } }),
+    categoryId ? Promise.resolve([]) : db.category.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true, parentId: true, id: true } }),
   ]);
 
   return (
@@ -36,7 +37,7 @@ export default async function ProductListing({ params, categoryId, basePath }: {
         {!categoryId && (
           <select name="cat" defaultValue={catSlug || ""} className="input">
             <option value="">সব ক্যাটাগরি</option>
-            {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            {cats.filter((c) => !c.parentId).flatMap((c) => [c, ...cats.filter((k) => k.parentId === c.id)]).map((c) => <option key={c.slug} value={c.slug}>{c.parentId ? "— " : ""}{c.name}</option>)}
           </select>
         )}
         <input name="min" type="number" min={0} defaultValue={params.min} placeholder="সর্বনিম্ন ৳" className="input" />

@@ -6,6 +6,7 @@ import { taka } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import SortableList from "@/components/admin/SortableList";
 import { SingleMedia } from "@/components/admin/MediaInput";
+import IconPicker from "@/components/admin/IconPicker";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
 import { deleteCategory, reorderProducts, saveCategory } from "@/app/actions/admin/catalog";
 
@@ -15,6 +16,10 @@ export default async function EditCategory({ params, searchParams }: { params: P
   const sp = await searchParams;
   const c = await db.category.findUnique({ where: { id }, include: { products: { orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], include: { images: { take: 1, orderBy: { sortOrder: "asc" } } } } } });
   if (!c) notFound();
+  const [parents, kids] = await Promise.all([
+    db.category.findMany({ where: { parentId: null, id: { not: c.id } }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.category.count({ where: { parentId: c.id } }),
+  ]);
   return (
     <div className="max-w-5xl">
       <PageHeader title={`ক্যাটাগরি: ${c.name}`}>
@@ -41,7 +46,15 @@ export default async function EditCategory({ params, searchParams }: { params: P
             <div><label className="label">নাম</label><input name="name" defaultValue={c.name} required className="input" /></div>
             <div><label className="label">URL (slug)</label><input name="slug" defaultValue={c.slug} className="input" /></div>
             <div><label className="label">বর্ণনা</label><textarea name="description" rows={2} defaultValue={c.description || ""} className="input" /></div>
-            <SingleMedia name="image" label="ছবি" defaultValue={c.image} />
+            <div><label className="label">মূল ক্যাটাগরি (সাব-ক্যাটাগরি বানাতে)</label>
+              <select name="parentId" defaultValue={c.parentId || ""} disabled={kids > 0} className="input">
+                <option value="">— নেই (এটা মূল ক্যাটাগরি) —</option>
+                {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              {kids > 0 && <p className="mt-1 text-xs text-gray-500">এর {kids}টি সাব-ক্যাটাগরি আছে, তাই এটা মূল ক্যাটাগরিই থাকবে।</p>}
+            </div>
+            <SingleMedia name="image" label="ছবি (হোমপেজের ক্যাটাগরি টাইলে)" defaultValue={c.image} />
+            <IconPicker name="icon" defaultValue={c.icon} />
             <div><label className="label">SEO টাইটেল</label><input name="seoTitle" defaultValue={c.seoTitle || ""} className="input" /></div>
             <div><label className="label">SEO ডেসক্রিপশন</label><textarea name="seoDescription" rows={2} defaultValue={c.seoDescription || ""} className="input" /></div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={c.active} /> চালু</label>

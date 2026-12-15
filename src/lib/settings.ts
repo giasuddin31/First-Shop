@@ -17,8 +17,12 @@ export const DEFAULT_SETTINGS = {
     headerButtonLink: "/shop",
     announcement: "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন",
     primaryColor: "#0f766e",
+    // দোকানের পেজের ব্যাকগ্রাউন্ড (হালকা ক্রিম)
+    backgroundColor: "#f5f3ea",
   },
   home: {
+    // বাম পাশে আইকনসহ ক্যাটাগরি মেনু (হোম, সব প্রোডাক্ট ও ক্যাটাগরি পেজে)
+    categorySidebar: true,
     showCategories: true,
     showFeatured: true,
     showTrust: true,

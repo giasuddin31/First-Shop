@@ -36,7 +36,7 @@ export async function saveBanner(form: FormData) {
   const id = s(form, "id");
   const image = s(form, "image");
   if (!image) redirect("/admin/content?error=" + encodeURIComponent("ব্যানারের ছবি দিন"));
-  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), active: form.get("active") === "on" };
+  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), placement: s(form, "placement") === "card" ? "card" : "hero", active: form.get("active") === "on" };
   if (id) await db.banner.update({ where: { id }, data });
   else await db.banner.create({ data: { ...data, sortOrder: await db.banner.count() } });
   revalidatePath("/");

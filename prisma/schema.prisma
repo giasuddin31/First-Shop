@@ -71,12 +71,20 @@ model Category {
   slug           String    @unique
   description    String?
   image          String?
+  // সাইডবারের আইকন (lucide নাম, যেমন "shirt")। না থাকলে ছোট করে ছবি দেখায়
+  icon           String?
+  // সাব-ক্যাটাগরি হলে মূল ক্যাটাগরি
+  parentId       String?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Category[] @relation("CategoryTree")
   sortOrder      Int       @default(0)
   active         Boolean   @default(true)
   seoTitle       String?
   seoDescription String?
   products       Product[]
   createdAt      DateTime  @default(now())
+
+  @@index([parentId, sortOrder])
 }
 
 enum OfferType {
@@ -202,6 +210,8 @@ model Banner {
   mobileImage String?
   link        String?
   buttonText  String?
+  // "hero" = বড় স্লাইডার, "card" = পাশাপাশি স্ক্রল করা ছোট কার্ড
+  placement   String   @default("hero")
   sortOrder   Int      @default(0)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())

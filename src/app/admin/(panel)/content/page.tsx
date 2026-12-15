@@ -11,12 +11,17 @@ import { saveBanner, deleteBanner, reorderBanners, saveReview, deleteReview, reo
 
 export const metadata = { title: "হোমপেজ কনটেন্ট" };
 
-type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean };
+type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean; placement?: string };
 function BannerForm({ b }: { b?: B }) {
   return (
     <form action={saveBanner} className="grid gap-3 sm:grid-cols-2">
       {b?.id && <input type="hidden" name="id" value={b.id} />}
-      <SingleMedia name="image" label="ব্যানার ছবি (ডেস্কটপ, ১৬:৫ অনুপাত ভালো)" defaultValue={b?.image} />
+      <div className="sm:col-span-2"><label className="label">কোথায় দেখাবে</label>
+        <select name="placement" defaultValue={b?.placement || "hero"} className="input">
+          <option value="hero">বড় স্লাইডার (উপরে, পুরো চওড়া — ১৬:৫ ছবি)</option>
+          <option value="card">ছোট কার্ড (পাশাপাশি স্ক্রল — ৩:৪ খাড়া ছবি, নিচে শিরোনাম)</option>
+        </select></div>
+      <SingleMedia name="image" label="ছবি" defaultValue={b?.image} />
       <SingleMedia name="mobileImage" label="মোবাইলের ছবি (ঐচ্ছিক)" defaultValue={b?.mobileImage} />
       <input name="title" defaultValue={b?.title || ""} placeholder="শিরোনাম (ঐচ্ছিক)" className="input" />
       <input name="subtitle" defaultValue={b?.subtitle || ""} placeholder="ছোট লেখা (ঐচ্ছিক)" className="input" />
@@ -44,13 +49,14 @@ export default async function Content({ searchParams }: { searchParams: Promise<
       <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">হোমপেজের চূড়ান্ত ডিজাইন আপনার রেফারেন্স অনুযায়ী সেট করা হবে। তখনো এই ব্যানার, রিভিউ ও সেকশনগুলো এখান থেকেই বদলানো যাবে।</p>
 
       <section className="card p-5">
-        <h2 className="mb-3 text-lg font-semibold">হিরো ব্যানার</h2>
+        <h2 className="mb-1 text-lg font-semibold">ব্যানার (স্লাইডার ও কার্ড)</h2>
+        <p className="mb-3 text-sm text-gray-600">ছোট কার্ডগুলো হোমপেজে পাশাপাশি স্ক্রল করে দেখায় — অফার, নতুন কালেকশন বা ল্যান্ডিং পেজের লিংক দিন।</p>
         <SortableList
           items={banners.map((b) => ({
             id: b.id, image: b.image,
             label: (
               <details>
-                <summary className="cursor-pointer text-sm">{b.title || "(শিরোনাম নেই)"} {!b.active && <span className="text-gray-400">· বন্ধ</span>}</summary>
+                <summary className="cursor-pointer text-sm"><span className="mr-1 rounded bg-gray-100 px-1.5 py-0.5 text-xs">{b.placement === "card" ? "কার্ড" : "স্লাইডার"}</span>{b.title || "(শিরোনাম নেই)"} {!b.active && <span className="text-gray-400">· বন্ধ</span>}</summary>
                 <div className="mt-3"><BannerForm b={b} /></div>
                 <form action={deleteBanner} className="mt-2"><input type="hidden" name="id" value={b.id} /><ConfirmSubmit className="text-xs text-red-600">ডিলিট</ConfirmSubmit></form>
               </details>
@@ -65,7 +71,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         <input type="hidden" name="_key" value="home" />
         <input type="hidden" name="_back" value="/admin/content" />
         <h2 className="text-lg font-semibold">হোমপেজের সেকশন</h2>
-        {[["showCategories", "ক্যাটাগরি সেকশন"], ["showFeatured", "প্রোডাক্ট গ্রিড"], ["showTrust", "কেন আমরা / ট্রাস্ট সেকশন"], ["showReviews", "রিভিউ সেকশন"]].map(([k, l]) => (
+        {[["categorySidebar", "বাম পাশে ক্যাটাগরি সাইডবার"], ["showCategories", "ক্যাটাগরি সেকশন"], ["showFeatured", "প্রোডাক্ট গ্রিড"], ["showTrust", "কেন আমরা / ট্রাস্ট সেকশন"], ["showReviews", "রিভিউ সেকশন"]].map(([k, l]) => (
           <label key={k} className="flex items-center gap-2 text-sm"><input type="hidden" name={`_has_${k}`} value="1" /><input type="checkbox" name={k} defaultChecked={home[k as keyof typeof home] as boolean} /> {l} দেখাও</label>
         ))}
         <div><label className="label">প্রোডাক্ট গ্রিডের শিরোনাম</label><input name="featuredTitle" defaultValue={home.featuredTitle} className="input" /></div>

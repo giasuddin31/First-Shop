@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Menu, ShoppingBag, X } from "lucide-react";
 import { useCart } from "./CartProvider";
+import CategorySidebar from "./CategorySidebar";
+import type { CategoryNode } from "@/lib/catalog";
 
 export function HeaderCart() {
   const { count, ready } = useCart();
@@ -16,22 +19,37 @@ export function HeaderCart() {
   );
 }
 
-export function MobileMenu({ nav }: { nav: { href: string; label: string }[] }) {
+export function MobileMenu({ nav, tree }: { nav: { href: string; label: string }[]; tree: CategoryNode[] }) {
   const [open, setOpen] = useState(false);
+  const [brand, setBrand] = useState("");
+  const btn = useRef<HTMLButtonElement>(null);
+  const show = () => {
+    // পোর্টালে ব্র্যান্ড কালার যেন হারিয়ে না যায়
+    if (btn.current) setBrand(getComputedStyle(btn.current).getPropertyValue("--brand").trim());
+    setOpen(true);
+  };
   return (
     <>
-      <button onClick={() => setOpen(true)} className="rounded p-1 lg:hidden" aria-label="মেনু"><Menu /></button>
-      {open && (
-        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="h-full w-72 bg-white p-5" onClick={(e) => e.stopPropagation()}>
+      <button ref={btn} onClick={show} className="rounded p-1 lg:hidden" aria-label="মেনু"><Menu /></button>
+      {/* হেডারে backdrop-blur থাকায় fixed ড্রয়ার হেডারের ভেতরে আটকে যেত — তাই body-তে পোর্টাল */}
+      {open && createPortal(
+        <div style={brand ? { ["--brand" as string]: brand } : undefined} className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setOpen(false)}>
+          <div className="h-full w-80 max-w-[85vw] overflow-y-auto bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setOpen(false)} className="mb-4" aria-label="বন্ধ"><X /></button>
             <nav className="flex flex-col gap-1">
-              {nav.map((n) => (
+              {nav.filter((n) => !tree.length || (!n.href.startsWith("/category/") && n.href !== "/shop")).map((n) => (
                 <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded px-2 py-2.5 hover:bg-gray-100">{n.label}</Link>
               ))}
             </nav>
+            {tree.length > 0 && (
+              <>
+                <div className="mb-2 mt-4 border-t pt-4 text-xs font-semibold uppercase text-gray-500">ক্যাটাগরি</div>
+                <CategorySidebar tree={tree} onNavigate={() => setOpen(false)} />
+              </>
+            )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

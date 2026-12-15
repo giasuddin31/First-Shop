@@ -78,8 +78,8 @@ async function main() {
   }
 
   if (process.env.SEED_DEMO && (await db.product.count()) === 0) {
-    const c1 = await db.category.create({ data: { name: "পোশাক", slug: "clothing", sortOrder: 0, image: await placeholder("Clothing", "#0f766e") } });
-    const c2 = await db.category.create({ data: { name: "এক্সেসরিজ", slug: "accessories", sortOrder: 1, image: await placeholder("Accessories", "#7c3aed") } });
+    const c1 = await db.category.create({ data: { name: "পোশাক", slug: "clothing", icon: "shirt", sortOrder: 0, image: await placeholder("Clothing", "#0f766e") } });
+    const c2 = await db.category.create({ data: { name: "এক্সেসরিজ", slug: "accessories", icon: "watch", sortOrder: 1, image: await placeholder("Accessories", "#7c3aed") } });
     const p1 = await db.product.create({
       data: {
         name: "প্রিমিয়াম কটন টি-শার্ট", slug: "premium-cotton-tshirt", price: 650, compareAtPrice: 850, stock: 40, categoryId: c1.id, sortOrder: 0, featured: true,
