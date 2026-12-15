@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingCart, Zap, Check } from "lucide-react";
 import { useCart } from "./CartProvider";
 import { track } from "@/lib/track-client";
-import { taka } from "@/lib/format";
+import { bnNum, taka } from "@/lib/format";
 
 type Color = { id: string; name: string; hex?: string | null; swatch?: string | null; image: string | null };
 type Size = { id: string; name: string; priceDiff: number };
@@ -15,7 +15,7 @@ type Upsell = {
 };
 export type ProductViewData = {
   id: string; slug: string; name: string; price: number; compareAtPrice: number | null;
-  shortDescription: string | null; sku: string | null;
+  shortDescription: string | null; sku: string | null; unit?: string | null; points?: number;
   category: { name: string; slug: string } | null;
   images: { url: string; alt: string | null }[];
   colors: Color[]; sizes: Size[];
@@ -115,9 +115,15 @@ export default function ProductView({ product: p }: { product: ProductViewData }
       <div>
         {p.category && <Link href={`/category/${p.category.slug}`} className="text-sm text-brand">{p.category.name}</Link>}
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{p.name}</h1>
-        <div className="mt-3 flex items-baseline gap-3">
+        {(p.unit || (p.points ?? 0) > 0) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            {p.unit && <span className="rounded-full bg-gray-100 px-3 py-0.5 text-gray-700">{p.unit}</span>}
+            {(p.points ?? 0) > 0 && <span className="rounded-full bg-accent px-3 py-0.5 font-semibold text-white">+{bnNum(p.points!)} পয়েন্ট</span>}
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-baseline gap-3">
           <span className="text-3xl font-bold text-brand">{taka(unit)}</span>
-          {off > 0 && <span className="text-lg text-gray-400 line-through">{taka(p.compareAtPrice!)}</span>}
+          {off > 0 && <span className="text-lg text-gray-400">MRP <span className="line-through">{taka(p.compareAtPrice!)}</span></span>}
           {off > 0 && <span className="rounded bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">{off}% ছাড়</span>}
         </div>
         {p.shortDescription && <p className="mt-3 text-gray-700">{p.shortDescription}</p>}

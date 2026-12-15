@@ -49,6 +49,8 @@ export async function saveProduct(form: FormData) {
     name, slug, price: price!,
     compareAtPrice: int("compareAtPrice"),
     sku: str("sku"),
+    unit: str("unit")?.slice(0, 40) ?? null,
+    points: Math.min(Math.max(int("points") || 0, 0), 100000),
     shortDescription: str("shortDescription"),
     description: str("description"),
     categoryId,

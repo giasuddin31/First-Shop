@@ -7,6 +7,9 @@ export const cardSelect = {
   slug: true,
   price: true,
   compareAtPrice: true,
+  unit: true,
+  points: true,
+  shortDescription: true,
   trackStock: true,
   stock: true,
   allowBackorder: true,
@@ -20,6 +23,9 @@ export type CardProduct = {
   slug: string;
   price: number;
   compareAtPrice: number | null;
+  unit: string | null;
+  points: number;
+  shortDescription: string | null;
   trackStock: boolean;
   stock: number;
   allowBackorder: boolean;

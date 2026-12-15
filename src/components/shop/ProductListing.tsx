@@ -56,7 +56,7 @@ export default async function ProductListing({ params, categoryId, categoryIds, 
       {products.length === 0 ? (
         <p className="py-12 text-center text-gray-500">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {products.map((p) => <ProductCard key={p.id} p={p} />)}
         </div>
       )}

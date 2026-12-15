@@ -2,6 +2,11 @@ export function taka(n: number) {
   return "৳" + Math.round(n).toLocaleString("en-IN");
 }
 
+/** ইংরেজি সংখ্যা → বাংলা সংখ্যা (যেমন ১২) */
+export function bnNum(n: number | string) {
+  return String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+}
+
 export function slugify(s: string) {
   const ascii = s
     .toLowerCase()

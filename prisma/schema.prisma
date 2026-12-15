@@ -102,7 +102,9 @@ model Product {
   shortDescription String?
   description      String? // HTML
   price            Int // টাকা
-  compareAtPrice   Int? // কাটা দাম
+  compareAtPrice   Int? // MRP / কাটা দাম
+  unit             String? // পরিমাণ/ইউনিট, যেমন "৫ লিটার", "১ কেজি"
+  points           Int      @default(0) // কার্ডে "+১ পয়েন্ট" ব্যাজ
   sku              String?
   categoryId       String?
   category         Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)

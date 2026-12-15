@@ -11,7 +11,7 @@ type Size = { id?: string; name: string; priceDiff: number };
 type Upsell = { upsellId: string; offerType: string; offerValue: number };
 type P = {
   id: string; name: string; slug: string; price: number; compareAtPrice: number | null; sku: string | null;
-  shortDescription: string | null; description: string | null; categoryId: string | null;
+  shortDescription: string | null; description: string | null; categoryId: string | null; unit?: string | null; points?: number;
   active: boolean; featured: boolean; trackStock: boolean; stock: number; allowBackorder: boolean;
   videoUrl: string | null; whatsappButton: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null;
   images: string[]; colors: Color[]; sizes: Size[]; upsells: Upsell[]; suggested: string[];
@@ -62,7 +62,7 @@ export default function ProductForm({ product: p, categories, allProducts }: {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><label className="label">প্রোডাক্টের নাম *</label><input name="name" required defaultValue={p?.name} className="input" /></div>
           <div><label className="label">বিক্রয় মূল্য (৳) *</label><input name="price" type="number" min={0} required defaultValue={p?.price} className="input" /></div>
-          <div><label className="label">আগের দাম / কাটা দাম (৳)</label><input name="compareAtPrice" type="number" min={0} defaultValue={p?.compareAtPrice ?? ""} className="input" /></div>
+          <div><label className="label">MRP / আগের দাম (৳) — কেটে দেখাবে, ছাড় % নিজে হিসাব হবে</label><input name="compareAtPrice" type="number" min={0} defaultValue={p?.compareAtPrice ?? ""} className="input" /></div>
           <div><label className="label">ক্যাটাগরি</label>
             <select name="categoryId" defaultValue={p?.categoryId || ""} className="input">
               <option value="">— কোনোটি না —</option>
@@ -70,7 +70,9 @@ export default function ProductForm({ product: p, categories, allProducts }: {
             </select>
           </div>
           <div><label className="label">SKU / কোড</label><input name="sku" defaultValue={p?.sku || ""} className="input" /></div>
-          <div className="sm:col-span-2"><label className="label">ছোট বর্ণনা (দামের নিচে দেখাবে)</label><textarea name="shortDescription" rows={2} defaultValue={p?.shortDescription || ""} className="input" /></div>
+          <div><label className="label">ইউনিট / পরিমাণ (যেমন ৫ লিটার, ১ কেজি)</label><input name="unit" maxLength={40} defaultValue={p?.unit || ""} className="input" /></div>
+          <div><label className="label">পয়েন্ট (কার্ডে &quot;+১ পয়েন্ট&quot; ব্যাজ, ০ = দেখাবে না)</label><input name="points" type="number" min={0} max={100000} defaultValue={p?.points ?? 0} className="input" /></div>
+          <div className="sm:col-span-2"><label className="label">ছোট বর্ণনা (প্রোডাক্ট কার্ডে এক লাইনে ও দামের নিচে দেখাবে)</label><textarea name="shortDescription" rows={2} defaultValue={p?.shortDescription || ""} className="input" /></div>
           <div className="flex flex-wrap gap-5 text-sm sm:col-span-2">
             <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={p?.active ?? true} /> চালু (সাইটে দেখাবে)</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="featured" defaultChecked={p?.featured} /> হোমপেজে আগে দেখাও</label>

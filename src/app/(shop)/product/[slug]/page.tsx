@@ -78,7 +78,7 @@ export default async function ProductPage({ params }: Props) {
       <ProductView
         product={{
           id: p.id, slug: p.slug, name: p.name, price: p.price, compareAtPrice: p.compareAtPrice,
-          shortDescription: p.shortDescription, sku: p.sku,
+          shortDescription: p.shortDescription, sku: p.sku, unit: p.unit, points: p.points,
           category: p.category ? { name: p.category.name, slug: p.category.slug } : null,
           images: p.images.map((i) => ({ url: i.url, alt: i.alt })),
           colors: p.colors.map((c) => ({ id: c.id, name: c.name, hex: c.hex, swatch: c.swatch, image: c.image })),
@@ -138,7 +138,7 @@ export default async function ProductPage({ params }: Props) {
       {suggested.length > 0 && (
         <section className="mt-12">
           <h2 className="mb-5 text-2xl font-bold">আপনার পছন্দ হতে পারে</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
             {suggested.map((s) => <ProductCard key={s.id} p={s} />)}
           </div>
         </section>
