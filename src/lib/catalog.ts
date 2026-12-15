@@ -70,3 +70,42 @@ export async function categoryWithDescendants(id: string): Promise<string[]> {
   for (let i = 0; i < out.length; i++) for (const c of all) if (c.parentId === out[i] && !out.includes(c.id)) out.push(c.id);
   return out;
 }
+
+/**
+ * কাস্টমার যে প্রোডাক্ট দেখছে/কিনছে তার সাথে সাজেস্টেড প্রোডাক্ট:
+ * আগে অ্যাডমিনের বাছাই করা "সাজেস্টেড", তারপর একই ক্যাটাগরির, তারপর একই মূল ক্যাটাগরির, শেষে নতুন প্রোডাক্ট।
+ * যেগুলো দেখা/কার্টে আছে সেগুলো বাদ।
+ */
+export async function suggestFor(productIds: string[], limit = 10): Promise<CardProduct[]> {
+  const ids = [...new Set(productIds)].slice(0, 30);
+  const out: CardProduct[] = [];
+  const seen = new Set(ids);
+  const push = (list: (CardProduct & { active?: boolean })[]) => {
+    for (const x of list) if (out.length < limit && !seen.has(x.id) && x.active !== false) { seen.add(x.id); out.push(x); }
+  };
+  if (!ids.length) return out;
+  const base = await db.product.findMany({
+    where: { id: { in: ids } },
+    select: {
+      categoryId: true, category: { select: { parentId: true } },
+      suggested: { orderBy: { sortOrder: "asc" }, select: { suggested: { select: { ...cardSelect, active: true } } } },
+    },
+  });
+  push(base.flatMap((b) => b.suggested.map((s) => s.suggested)));
+  const cats = [...new Set(base.map((b) => b.categoryId).filter((c): c is string => !!c))];
+  if (out.length < limit && cats.length) {
+    push(await db.product.findMany({ where: { active: true, categoryId: { in: cats }, id: { notIn: [...seen] } }, orderBy: { sortOrder: "asc" }, take: limit, select: cardSelect }));
+  }
+  const parents = [...new Set(base.map((b) => b.category?.parentId).filter((c): c is string => !!c))];
+  if (out.length < limit && (parents.length || cats.length)) {
+    push(await db.product.findMany({
+      where: { active: true, id: { notIn: [...seen] }, category: { OR: [{ parentId: { in: [...parents, ...cats] } }, { id: { in: parents } }] } },
+      orderBy: { sortOrder: "asc" }, take: limit, select: cardSelect,
+    }));
+  }
+  if (out.length < Math.min(limit, 5)) {
+    push(await db.product.findMany({ where: { active: true, id: { notIn: [...seen] } }, orderBy: { createdAt: "desc" }, take: limit, select: cardSelect }));
+  }
+  // স্টকে নেই এমনগুলো শেষে
+  return out.sort((a, b) => Number(!inStock(a)) - Number(!inStock(b)));
+}

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import CartSuggestions from "@/components/shop/CartSuggestions";
 import { CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -20,7 +21,8 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
   ]);
   const hasAccount = !!cust?.passwordHash;
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      <div className="mx-auto max-w-2xl">
       <PurchaseTracker
         orderId={order.id}
         orderNumber={order.number}
@@ -69,6 +71,8 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
       )}
       <p className="mt-6 text-center text-sm text-gray-600">যেকোনো প্রয়োজনে কল করুন: <a href={`tel:${general.phone}`} className="font-semibold text-brand">{general.phone}</a></p>
       <div className="mt-6 text-center"><Link href="/" className="btn-outline">হোমপেজে ফিরে যান</Link></div>
+      </div>
+      <CartSuggestions title="আপনার অর্ডারের সাথে মিলিয়ে আরও প্রোডাক্ট" productIds={order.items.map((i) => i.productId).filter((x): x is string => !!x)} />
     </div>
   );
 }

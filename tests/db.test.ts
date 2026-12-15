@@ -253,3 +253,25 @@ test("Excel ইমপোর্ট: ছবির লিংক নামায়,
     await db.category.deleteMany({ where: { name: root } });
   }
 });
+
+test("সাজেস্টেড প্রোডাক্ট: অ্যাডমিনের বাছাই আগে, তারপর একই ক্যাটাগরি, দেখা প্রোডাক্ট বাদ", async () => {
+  const { suggestFor } = await import("../src/lib/catalog");
+  const cat = await db.category.create({ data: { name: `${tag} সাজেস্ট`, slug: `${tag}-sg` } });
+  try {
+    const mk = (n: string, extra = {}) => db.product.create({ data: { name: `${tag} ${n}`, slug: `${tag}-${n}`.toLowerCase(), price: 100, trackStock: false, categoryId: cat.id, ...extra } });
+    const main = await mk("main");
+    const same1 = await mk("same1", { sortOrder: 1 });
+    const off = await mk("off", { active: false });
+    const pick = await db.product.create({ data: { name: `${tag} pick`, slug: `${tag}-pick`.toLowerCase(), price: 50, trackStock: false } });
+    await db.productSuggestion.create({ data: { productId: main.id, suggestedId: pick.id } });
+    const list = await suggestFor([main.id], 10);
+    assert.equal(list[0].id, pick.id); // অ্যাডমিনের বাছাই প্রথমে
+    assert.ok(list.some((x) => x.id === same1.id));
+    assert.ok(!list.some((x) => x.id === main.id || x.id === off.id));
+    const inCart = await suggestFor([main.id, pick.id], 10);
+    assert.ok(!inCart.some((x) => x.id === pick.id));
+  } finally {
+    await db.product.deleteMany({ where: { name: { startsWith: tag } } });
+    await db.category.delete({ where: { id: cat.id } });
+  }
+});

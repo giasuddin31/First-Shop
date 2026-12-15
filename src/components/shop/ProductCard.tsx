@@ -1,7 +1,7 @@
 import Link from "next/link";
 import NoImage from "./NoImage";
 import { bnNum, taka } from "@/lib/format";
-import { inStock, type CardProduct } from "@/lib/catalog";
+import type { CardProduct } from "@/lib/catalog";
 import QuickAdd from "./QuickAdd";
 
 /** প্রোডাক্ট কার্ড: পয়েন্ট ব্যাজ, ছাড়, নাম, ইউনিট/ছোট বিবরণ, দাম + MRP, গোল + বাটন */
@@ -9,7 +9,7 @@ export default function ProductCard({ p }: { p: CardProduct }) {
   const img = p.images[0]?.url;
   const mrp = p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : 0;
   const off = mrp ? Math.round((1 - p.price / mrp) * 100) : 0;
-  const available = inStock(p);
+  const available = !p.trackStock || p.allowBackorder || p.stock > 0;
   return (
     <div className="group card relative flex flex-col overflow-hidden transition hover:shadow-md">
       <Link href={`/product/${p.slug}`} className="relative block aspect-square overflow-hidden bg-white">

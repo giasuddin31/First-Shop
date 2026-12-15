@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { useCart } from "@/components/shop/CartProvider";
 import { taka } from "@/lib/format";
+import CartSuggestions from "@/components/shop/CartSuggestions";
 
 export default function CartPage() {
   const cart = useCart();
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mx-auto max-w-3xl">
       <h1 className="mb-6 text-2xl font-bold">আপনার কার্ট</h1>
       {!cart.ready ? null : cart.lines.length === 0 ? (
         <div className="card p-10 text-center">
@@ -41,6 +43,8 @@ export default function CartPage() {
           </div>
         </div>
       )}
+      </div>
+      {cart.ready && cart.lines.length > 0 && <CartSuggestions />}
     </div>
   );
 }

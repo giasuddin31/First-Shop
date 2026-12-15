@@ -7,7 +7,7 @@ import { CartProvider } from "@/components/shop/CartProvider";
 import Tracking from "@/components/shop/Tracking";
 import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
 import { SocialIcon, waLink, type SocialName } from "@/components/shop/SocialIcon";
-import { Phone, MapPin } from "lucide-react";
+import { Banknote, Phone, MapPin } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -71,53 +71,63 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
 
         <main className="flex-1">{children}</main>
 
-        <footer className="mt-16 bg-gray-900 text-gray-300">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <div className="mb-3 text-lg font-bold text-white">{general.siteName}</div>
-              <p className="text-sm leading-relaxed">{footer.about}</p>
-              <div className="mt-4 flex gap-3">
+        <footer className="mt-16 border-t border-gray-200 bg-[#f4f6f4] text-gray-700">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div className="col-span-2 lg:col-span-1">
+              <Link href="/" className="inline-block text-xl font-bold text-brand">
+                {general.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={general.logo} alt={general.siteName} className="h-10 w-auto" loading="lazy" />
+                ) : general.siteName}
+              </Link>
+              {footer.about && <p className="mt-3 text-sm leading-relaxed text-gray-600">{footer.about}</p>}
+              {general.phone && (
+                <div className="mt-4">
+                  <div className="text-xs text-gray-500">প্রশ্ন আছে? কল করুন</div>
+                  <a href={`tel:${general.phone}`} className="text-lg font-bold text-gray-900">{general.phone}</a>
+                </div>
+              )}
+              <div className="mt-4 flex gap-2.5">
                 {socials.map((s) => (
-                  <a key={s} href={footer[s]} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-white">
+                  <a key={s} href={footer[s]} target="_blank" rel="noopener noreferrer" aria-label={s} className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-gray-200">
                     <SocialIcon name={s} size={18} />
                   </a>
                 ))}
                 {footer.whatsapp && (
-                  <a href={waLink(footer.whatsapp)} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-white">
+                  <a href={waLink(footer.whatsapp)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-gray-200">
                     <SocialIcon name="whatsapp" size={18} />
                   </a>
                 )}
               </div>
             </div>
-            <div>
-              <div className="mb-3 font-semibold text-white">ক্যাটাগরি</div>
-              <ul className="space-y-2 text-sm">
-                {cats.map((c) => (
-                  <li key={c.slug}><Link href={`/category/${c.slug}`} className="hover:text-white">{c.name}</Link></li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <div className="mb-3 font-semibold text-white">তথ্য ও নীতিমালা</div>
-              <ul className="space-y-2 text-sm">
-                <li><Link href="/about" className="hover:text-white">আমাদের সম্পর্কে</Link></li>
-                {pages.filter((p) => p.slug !== "about").map((p) => (
-                  <li key={p.slug}><Link href={`/${p.slug}`} className="hover:text-white">{p.title}</Link></li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <div className="mb-3 font-semibold text-white">যোগাযোগ</div>
-              <ul className="space-y-3 text-sm">
-                <li className="flex gap-2"><MapPin size={16} className="mt-0.5 shrink-0" />{general.address}</li>
-                <li className="flex gap-2"><Phone size={16} className="mt-0.5 shrink-0" /><a href={`tel:${general.phone}`}>{general.phone}</a></li>
-                {general.whatsapp && (
-                  <li className="flex gap-2"><SocialIcon name="whatsapp" size={16} /><a href={waLink(general.whatsapp)} target="_blank" rel="noopener noreferrer">{general.whatsapp}</a></li>
-                )}
-              </ul>
+            <FooterCol title="কোম্পানি">
+              <li><Link href="/about" className="hover:text-brand">আমাদের সম্পর্কে</Link></li>
+              <li><Link href="/about#contact" className="hover:text-brand">যোগাযোগ</Link></li>
+              <li><Link href="/shop" className="hover:text-brand">সব প্রোডাক্ট</Link></li>
+              {cats.slice(0, 3).map((c) => <li key={c.slug}><Link href={`/category/${c.slug}`} className="hover:text-brand">{c.name}</Link></li>)}
+            </FooterCol>
+            <FooterCol title="আমার অ্যাকাউন্ট">
+              <li><Link href="/account/login" className="hover:text-brand">লগইন</Link></li>
+              <li><Link href="/account" className="hover:text-brand">আমার অর্ডার</Link></li>
+              <li><Link href="/account" className="hover:text-brand">পয়েন্ট ও গিফট</Link></li>
+              <li><Link href="/cart" className="hover:text-brand">কার্ট</Link></li>
+            </FooterCol>
+            <FooterCol title="কাস্টমার সার্ভিস" className="col-span-2 sm:col-span-1">
+              {pages.filter((p) => p.slug !== "about").map((p) => (
+                <li key={p.slug}><Link href={`/${p.slug}`} className="hover:text-brand">{p.title}</Link></li>
+              ))}
+              {general.address && <li className="flex gap-2 pt-1 text-gray-600"><MapPin size={15} className="mt-0.5 shrink-0" />{general.address}</li>}
+              {general.whatsapp && <li className="flex gap-2"><Phone size={15} className="mt-0.5 shrink-0" /><a href={waLink(general.whatsapp)} target="_blank" rel="noopener noreferrer" className="hover:text-brand">WhatsApp: {general.whatsapp}</a></li>}
+            </FooterCol>
+          </div>
+          <div className="border-t border-gray-200">
+            <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-gray-500 sm:flex-row">
+              <span>{footer.copyright}</span>
+              <span className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-semibold text-brand ring-1 ring-gray-200">
+                <Banknote size={16} /> ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন
+              </span>
             </div>
           </div>
-          <div className="border-t border-gray-800 py-4 text-center text-xs text-gray-500">{footer.copyright}</div>
         </footer>
 
         {general.whatsapp && (
@@ -128,5 +138,14 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         )}
       </div>
     </CartProvider>
+  );
+}
+
+function FooterCol({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <div className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-900">{title}</div>
+      <ul className="space-y-2 text-sm">{children}</ul>
+    </div>
   );
 }

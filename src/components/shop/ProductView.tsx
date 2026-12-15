@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import NoImage from "./NoImage";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingCart, Zap, Check } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Zap, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "./CartProvider";
 import { track } from "@/lib/track-client";
 import { bnNum, taka } from "@/lib/format";
@@ -24,7 +24,7 @@ export type ProductViewData = {
   upsells: Upsell[];
 };
 
-export default function ProductView({ product: p }: { product: ProductViewData }) {
+export default function ProductView({ product: p, children }: { product: ProductViewData; children?: React.ReactNode }) {
   const cart = useCart();
   const router = useRouter();
   const [mainImg, setMainImg] = useState(p.images[0]?.url || p.colors[0]?.image || "");
@@ -88,62 +88,83 @@ export default function ProductView({ product: p }: { product: ProductViewData }
     }
   }
 
+  const imgIdx = Math.max(0, thumbs.indexOf(mainImg));
+  const step = (d: number) => thumbs.length > 1 && setMainImg(thumbs[(imgIdx + d + thumbs.length) % thumbs.length]);
+  const touchX = useRef<number | null>(null);
+  const shownUps = p.inStock ? p.upsells.filter((u) => u.inStock) : [];
+  const chosenUps = shownUps.filter((u) => ups[u.id]?.on);
+  const bundleTotal = unit * qty + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
+
   const waText = `আমি এই প্রোডাক্টটি অর্ডার করতে চাই: ${p.name}${color ? `, কালার: ${color.name}` : ""}${size ? `, সাইজ: ${size.name}` : ""}, পরিমাণ: ${qty}`;
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
-      {/* ছবি */}
-      <div>
-        <div className="aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-          {mainImg ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
-          ) : <NoImage name={p.name} big />}
-        </div>
-        {thumbs.length > 1 && (
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-            {thumbs.map((u) => (
-              <button key={u} onClick={() => setMainImg(u)} className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${u === mainImg ? "border-brand" : "border-transparent"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" />
-              </button>
-            ))}
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
+      {/* ছবি: বাম পাশে লম্বা থাম্বনেইল, ডানে বড় ছবি + তীর */}
+      <div className="md:sticky md:top-20 md:self-start">
+        <div className={`flex flex-col-reverse gap-3 ${thumbs.length > 1 ? "md:grid md:grid-cols-[76px_minmax(0,1fr)]" : ""}`}>
+          {thumbs.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 md:max-h-[560px] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pb-0 md:pr-1">
+              {thumbs.map((u, i) => (
+                <button key={u} onClick={() => setMainImg(u)} aria-label={`ছবি ${bnNum(i + 1)}`}
+                  className={`aspect-square w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white md:w-full ${u === mainImg ? "border-brand" : "border-gray-200 opacity-80 hover:opacity-100"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="relative aspect-square overflow-hidden rounded-2xl border border-gray-200 bg-white"
+            onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); }}>
+            {mainImg ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
+            ) : <NoImage name={p.name} big />}
+            {off > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{bnNum(off)}% ছাড়</span>}
+            {thumbs.length > 1 && (
+              <>
+                <button onClick={() => step(-1)} aria-label="আগের ছবি" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronLeft size={22} /></button>
+                <button onClick={() => step(1)} aria-label="পরের ছবি" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronRight size={22} /></button>
+                <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white">{bnNum(imgIdx + 1)}/{bnNum(thumbs.length)}</span>
+              </>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* তথ্য + বাটন */}
-      <div>
-        {p.category && <Link href={`/category/${p.category.slug}`} className="text-sm text-brand">{p.category.name}</Link>}
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{p.name}</h1>
-        {(p.unit || (p.points ?? 0) > 0) && (
+      <div className="min-w-0">
+        {p.category && <Link href={`/category/${p.category.slug}`} className="text-sm font-medium text-brand hover:underline">{p.category.name}</Link>}
+        <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">{p.name}</h1>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-3xl font-bold text-brand">{taka(unit)}</span>
+          {off > 0 && <span className="text-lg text-red-500 line-through decoration-1">{taka(p.compareAtPrice!)}</span>}
+          {off > 0 && <span className="text-sm font-semibold text-green-700">সাশ্রয় {taka(p.compareAtPrice! - p.price)}</span>}
+        </div>
+        {(p.unit || (p.points ?? 0) > 0 || p.inStock) && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             {p.unit && <span className="rounded-full bg-gray-100 px-3 py-0.5 text-gray-700">{p.unit}</span>}
             {(p.points ?? 0) > 0 && <span className="rounded-full bg-accent px-3 py-0.5 font-semibold text-white">+{bnNum(p.points!)} পয়েন্ট</span>}
+            {p.inStock && !p.lowStock && <span className="flex items-center gap-1 text-green-700"><Check size={15} /> স্টকে আছে</span>}
           </div>
         )}
-        <div className="mt-3 flex flex-wrap items-baseline gap-3">
-          <span className="text-3xl font-bold text-brand">{taka(unit)}</span>
-          {off > 0 && <span className="text-lg text-gray-400">MRP <span className="line-through">{taka(p.compareAtPrice!)}</span></span>}
-          {off > 0 && <span className="rounded bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-700">{off}% ছাড়</span>}
-        </div>
         {p.shortDescription && <p className="mt-3 text-gray-700">{p.shortDescription}</p>}
         {!p.inStock && <p className="mt-3 font-semibold text-red-600">দুঃখিত, প্রোডাক্টটি এখন স্টকে নেই</p>}
-        {p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">মাত্র {p.lowStock}টি বাকি আছে!</p>}
+        {p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">মাত্র {bnNum(p.lowStock)}টি বাকি আছে!</p>}
 
         {p.colors.length > 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-sm font-semibold">কালার: <span className="font-normal">{color?.name || "সিলেক্ট করুন"}</span></div>
-            <div className="flex flex-wrap gap-3">
+            <div className="mb-2 text-sm"><span className="font-semibold">কালার</span> · <span className="text-gray-600">{color?.name || "একটা বাছাই করুন"}</span></div>
+            <div className="flex flex-wrap gap-2.5">
               {p.colors.map((c) => (
-                <button key={c.id} onClick={() => pickColor(c)} className={`flex w-20 flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-xs ${c.id === colorId ? "border-brand bg-brand/5" : "border-gray-200"}`}>
+                <button key={c.id} onClick={() => pickColor(c)} title={c.name} aria-label={c.name} aria-pressed={c.id === colorId}
+                  className={`rounded-full p-0.5 ring-2 ring-offset-2 transition ${c.id === colorId ? "ring-brand" : "ring-transparent hover:ring-gray-300"}`}>
                   {c.swatch || c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={(c.swatch || c.image)!} alt={c.name} className="h-12 w-12 rounded object-cover" />
+                    <img src={(c.swatch || c.image)!} alt="" className="h-11 w-11 rounded-full border border-gray-200 object-cover" />
                   ) : (
-                    <span className="h-12 w-12 rounded border border-gray-200" style={{ background: c.hex || "#eee" }} />
+                    <span className="block h-11 w-11 rounded-full border border-gray-300" style={{ background: c.hex || "#eee" }} />
                   )}
-                  <span className="line-clamp-1">{c.name}</span>
                 </button>
               ))}
             </div>
@@ -152,11 +173,11 @@ export default function ProductView({ product: p }: { product: ProductViewData }
 
         {p.sizes.length > 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-sm font-semibold">সাইজ</div>
+            <div className="mb-2 text-sm"><span className="font-semibold">সাইজ</span> · <span className="text-gray-600">{size?.name || "একটা বাছাই করুন"}</span></div>
             <div className="flex flex-wrap gap-2">
               {p.sizes.map((s) => (
-                <button key={s.id} onClick={() => { setSizeId(s.id); setErr(""); }} className={`min-w-12 rounded-lg border-2 px-3 py-2 text-sm font-medium ${s.id === sizeId ? "border-brand bg-brand text-white" : "border-gray-200"}`}>
-                  {s.name}
+                <button key={s.id} onClick={() => { setSizeId(s.id); setErr(""); }} className={`min-w-12 rounded-full border-2 px-4 py-1.5 text-sm font-medium ${s.id === sizeId ? "border-brand bg-brand text-white" : "border-gray-200 hover:border-gray-400"}`}>
+                  {s.name}{s.priceDiff ? <span className="ml-1 text-xs opacity-80">({s.priceDiff > 0 ? "+" : "−"}{taka(Math.abs(s.priceDiff))})</span> : null}
                 </button>
               ))}
             </div>
@@ -165,72 +186,94 @@ export default function ProductView({ product: p }: { product: ProductViewData }
 
         <div className="mt-5 flex items-center gap-3">
           <span className="text-sm font-semibold">পরিমাণ</span>
-          <div className="flex items-center rounded-lg border border-gray-300">
+          <div className="flex items-center rounded-full border border-gray-300 bg-white">
             <button onClick={() => setQty(Math.max(1, qty - 1))} className="p-2.5" aria-label="কম"><Minus size={16} /></button>
-            <span className="w-10 text-center font-semibold">{qty}</span>
+            <span className="w-8 text-center font-semibold">{bnNum(qty)}</span>
             <button onClick={() => setQty(Math.min(50, qty + 1))} className="p-2.5" aria-label="বেশি"><Plus size={16} /></button>
           </div>
         </div>
 
-        {p.upsells.length > 0 && p.inStock && (
-          <div className="mt-5 rounded-xl border-2 border-dashed border-brand/40 bg-brand/5 p-4">
-            <div className="mb-3 font-semibold">সাথে নিন, বিশেষ অফারে 🎁</div>
-            <div className="space-y-3">
-              {p.upsells.filter((u) => u.inStock).map((u) => {
+        {shownUps.length > 0 && (
+          <div className="mt-6">
+            <div className="mb-2 font-semibold">একসাথে কিনুন, বিশেষ অফারে 🎁</div>
+            <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+              {shownUps.map((u) => {
                 const s = ups[u.id] || { on: false, colorId: null, sizeId: null };
-                const set = (patch: Partial<typeof s>) => setUps({ ...ups, [u.id]: { ...s, ...patch } });
                 return (
-                  <div key={u.id} className="rounded-lg bg-white p-3">
-                    <label className="flex cursor-pointer items-center gap-3">
-                      <input type="checkbox" checked={s.on} onChange={(e) => set({ on: e.target.checked })} className="h-5 w-5 accent-[var(--brand)]" />
-                      {u.image && (
+                  <button key={u.id} type="button" onClick={() => setUps({ ...ups, [u.id]: { ...s, on: !s.on } })} aria-pressed={s.on}
+                    className={`relative w-32 shrink-0 snap-start overflow-hidden rounded-xl border-2 bg-white text-left transition ${s.on ? "border-brand" : "border-gray-200 hover:border-gray-300"}`}>
+                    <span className={`absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full shadow ${s.on ? "bg-brand text-white" : "bg-white text-gray-700"}`}>
+                      {s.on ? <Check size={14} /> : <Plus size={14} />}
+                    </span>
+                    <span className="block aspect-square bg-gray-50">
+                      {u.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={u.image} alt="" className="h-12 w-12 rounded object-cover" />
-                      )}
-                      <div className="flex-1">
-                        <div className="text-sm font-medium">{u.name}</div>
-                        <div className="text-sm"><span className="font-semibold text-brand">{taka(u.price)}</span>{u.offer && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">{u.offer}</span>}</div>
-                      </div>
-                    </label>
-                    {s.on && (u.colors.length > 0 || u.sizes.length > 0) && (
-                      <div className="mt-2 flex gap-2 pl-8">
-                        {u.colors.length > 0 && (
-                          <select className="input py-1 text-sm" value={s.colorId || ""} onChange={(e) => set({ colorId: e.target.value || null })}>
-                            <option value="">কালার</option>
-                            {u.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                          </select>
-                        )}
-                        {u.sizes.length > 0 && (
-                          <select className="input py-1 text-sm" value={s.sizeId || ""} onChange={(e) => set({ sizeId: e.target.value || null })}>
-                            <option value="">সাইজ</option>
-                            {u.sizes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                          </select>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                        <img src={u.image} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      ) : <NoImage name={u.name} />}
+                    </span>
+                    <span className="block p-2">
+                      <span className="line-clamp-2 text-xs font-medium leading-snug">{u.name}</span>
+                      <span className="mt-1 block text-sm font-bold text-brand">{taka(u.price)}</span>
+                      {u.offer && <span className="mt-0.5 block text-[11px] font-semibold text-red-600">{u.offer}</span>}
+                    </span>
+                  </button>
                 );
               })}
             </div>
+            {chosenUps.some((u) => u.colors.length || u.sizes.length) && (
+              <div className="mt-2 space-y-2">
+                {chosenUps.filter((u) => u.colors.length || u.sizes.length).map((u) => {
+                  const s = ups[u.id];
+                  const set = (patch: Partial<typeof s>) => setUps({ ...ups, [u.id]: { ...s, ...patch } });
+                  return (
+                    <div key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="min-w-0 flex-1 truncate text-gray-600">{u.name}:</span>
+                      {u.colors.length > 0 && (
+                        <select className="input w-auto py-1 text-sm" value={s.colorId || ""} onChange={(e) => set({ colorId: e.target.value || null })} aria-label={`${u.name} কালার`}>
+                          <option value="">কালার</option>
+                          {u.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      )}
+                      {u.sizes.length > 0 && (
+                        <select className="input w-auto py-1 text-sm" value={s.sizeId || ""} onChange={(e) => set({ sizeId: e.target.value || null })} aria-label={`${u.name} সাইজ`}>
+                          <option value="">সাইজ</option>
+                          {u.sizes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {chosenUps.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/5 p-3 text-sm">
+                <span>
+                  <b>বান্ডেল:</b> এই প্রোডাক্ট + আরও {bnNum(chosenUps.length)}টি
+                  <span className="block text-xs text-gray-600">অফারের ছাড় চেকআউটে নিজে থেকে বসবে</span>
+                </span>
+                <span className="text-lg font-bold text-brand">{taka(bundleTotal)}</span>
+              </div>
+            )}
           </div>
         )}
 
         {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-outline py-3.5 text-base">
+          <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-primary rounded-full py-3.5 text-base">
             {added ? <><Check size={18} /> কার্টে যোগ হয়েছে</> : <><ShoppingCart size={18} /> Add to Cart</>}
           </button>
-          <button onClick={() => addAll(true)} disabled={!p.inStock} className="btn-accent py-3.5 text-base">
+          <button onClick={() => addAll(true)} disabled={!p.inStock} className="flex items-center justify-center gap-2 rounded-full border-2 border-accent bg-white py-3 text-base font-semibold text-accent transition hover:bg-accent hover:text-white disabled:opacity-50">
             <Zap size={18} /> Order Now
           </button>
         </div>
         {p.whatsapp && (
           <a href={`https://wa.me/${p.whatsapp.replace(/\D/g, "").replace(/^0/, "880")}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer"
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#25D366] py-3 font-semibold text-white">
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] py-3 font-semibold text-white">
             WhatsApp-এ অর্ডার / প্রশ্ন করুন
           </a>
         )}
+        {children}
         {p.sku && <p className="mt-4 text-xs text-gray-500">SKU: {p.sku}</p>}
       </div>
     </div>

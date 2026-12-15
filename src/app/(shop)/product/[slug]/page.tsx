@@ -2,11 +2,14 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
-import { cardSelect } from "@/lib/catalog";
+import { suggestFor } from "@/lib/catalog";
 import { videoEmbed } from "@/lib/format";
 import { offerText } from "@/lib/pricing";
 import ProductCard from "@/components/shop/ProductCard";
 import ProductView from "@/components/shop/ProductView";
+import ProductCarousel from "@/components/shop/ProductCarousel";
+import Link from "next/link";
+import { taka } from "@/lib/format";
 import ViewTracker from "@/components/shop/ViewTracker";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -31,7 +34,6 @@ const load = (slug: string) =>
           },
         },
       },
-      suggested: { orderBy: { sortOrder: "asc" }, include: { suggested: { select: { ...cardSelect, active: true } } } },
     },
   });
 
@@ -52,9 +54,12 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const p = await load(slug);
   if (!p || !p.active) notFound();
-  const general = await getSetting("general");
   const video = videoEmbed(p.videoUrl);
-  const suggested = p.suggested.map((s) => s.suggested).filter((s) => s.active);
+  const [general, zones, suggested] = await Promise.all([
+    getSetting("general"),
+    db.deliveryZone.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, charge: true } }),
+    suggestFor([p.id]),
+  ]);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -97,52 +102,64 @@ export default async function ProductPage({ params }: Props) {
               inStock: !u.upsell.trackStock || u.upsell.allowBackorder || u.upsell.stock > 0,
             })),
         }}
-      />
-
-      <div className="mt-10 max-w-4xl">
-        <div>
+      >
+        <div className="mt-6 divide-y divide-gray-200 border-y border-gray-200">
           {p.description && (
-            <section className="card p-5">
-              <h2 className="mb-3 text-xl font-bold">প্রোডাক্টের বিস্তারিত</h2>
+            <Acc title="প্রোডাক্টের বিবরণ" open>
               <div className="prose-content" dangerouslySetInnerHTML={{ __html: p.description }} />
-            </section>
+            </Acc>
           )}
-          {video && (
-            <section className="card mt-6 p-5">
-              <h2 className="mb-3 text-xl font-bold">ভিডিও</h2>
-              <div className="aspect-video overflow-hidden rounded-lg bg-black">
-                {video.kind === "iframe" ? (
-                  <iframe src={video.src} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy" title={p.name} />
-                ) : (
-                  <video src={video.src} controls preload="metadata" className="h-full w-full" />
-                )}
-              </div>
-            </section>
-          )}
-          {p.images.length > 1 && (
-            <section className="card mt-6 p-5">
-              <h2 className="mb-3 text-xl font-bold">ছবির গ্যালারি</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {p.images.map((i) => (
-                  <a key={i.url} href={i.url} target="_blank" rel="noopener noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={i.url} alt={i.alt || p.name} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
+          <Acc title="ডেলিভারি ও চার্জ" open={!p.description}>
+            <ul className="space-y-1">
+              {zones.map((z) => <li key={z.name} className="flex justify-between gap-3"><span>{z.name}</span><b>{taka(z.charge)}</b></li>)}
+            </ul>
+            <p className="mt-2 text-gray-600">সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন। সাধারণত ঢাকায় ১-২ দিন, ঢাকার বাইরে ২-৪ দিনে পৌঁছায়।</p>
+          </Acc>
+          <Acc title="রিটার্ন ও সাধারণ প্রশ্ন">
+            <dl className="space-y-3">
+              <div><dt className="font-semibold">কীভাবে অর্ডার করব?</dt><dd className="text-gray-600">&quot;Order Now&quot; চাপুন, নাম-ঠিকানা-মোবাইল দিন, ব্যস। কোনো অগ্রিম টাকা লাগে না।</dd></div>
+              <div><dt className="font-semibold">পণ্য পছন্দ না হলে?</dt><dd className="text-gray-600">ডেলিভারির সময় দেখে নিন। সমস্যা থাকলে <Link href="/return-refund-policy" className="text-brand underline">রিটার্ন ও রিফান্ড পলিসি</Link> অনুযায়ী বদলে বা ফেরত দেওয়া যায়।</dd></div>
+              {general.phone && <div><dt className="font-semibold">আরও প্রশ্ন?</dt><dd className="text-gray-600">কল করুন <a href={`tel:${general.phone}`} className="text-brand">{general.phone}</a>{general.whatsapp ? " অথবা WhatsApp-এ লিখুন" : ""}।</dd></div>}
+            </dl>
+          </Acc>
         </div>
-      </div>
+      </ProductView>
 
-      {suggested.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-5 text-2xl font-bold">আপনার পছন্দ হতে পারে</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-            {suggested.map((s) => <ProductCard key={s.id} p={s} />)}
+      {video && (
+        <section className="mt-10 max-w-4xl">
+          <h2 className="mb-3 text-xl font-bold">ভিডিও</h2>
+          <div className="aspect-video overflow-hidden rounded-2xl bg-black">
+            {video.kind === "iframe" ? (
+              <iframe src={video.src} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy" title={p.name} />
+            ) : (
+              <video src={video.src} controls preload="metadata" className="h-full w-full" />
+            )}
           </div>
         </section>
       )}
+
+      {suggested.length > 0 && (
+        <section className="mt-14">
+          <h2 className="mb-6 text-center text-2xl font-bold sm:text-3xl">সাজেস্টেড প্রোডাক্ট</h2>
+          <ProductCarousel>
+            {suggested.map((s) => <ProductCard key={s.id} p={s} />)}
+          </ProductCarousel>
+        </section>
+      )}
     </div>
+  );
+}
+
+/** খোলা-বন্ধ করা যায় এমন ঘর (+ / −) — জাভাস্ক্রিপ্ট ছাড়াই চলে */
+function Acc({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="group py-1">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3 font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <span className="text-xl leading-none text-gray-500 group-open:hidden">+</span>
+        <span className="hidden text-xl leading-none text-gray-500 group-open:inline">−</span>
+      </summary>
+      <div className="pb-4 text-sm leading-relaxed">{children}</div>
+    </details>
   );
 }
