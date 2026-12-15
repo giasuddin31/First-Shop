@@ -1,9 +1,12 @@
 import { sendServerEvent, type ServerEvent } from "@/lib/capi";
+import { rateLimit } from "@/lib/rate-limit";
+import { clientInfo } from "@/lib/request";
 
 const ALLOWED = new Set(["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "AddPaymentInfo"]);
 
 // ব্রাউজার থেকে আসা ইভেন্ট → Facebook Conversions API (Purchase অর্ডারের সময় সার্ভার নিজেই পাঠায়)
 export async function POST(req: Request) {
+  if (!rateLimit(`track:${(await clientInfo()).ip}`, 120, 60_000)) return new Response(null, { status: 429 });
   let b: { name?: string; eventId?: string; url?: string; value?: number; items?: { id: string; price: number; quantity: number }[] };
   try {
     b = await req.json();

@@ -3,7 +3,7 @@
 @theme {
   --color-brand: var(--brand, #0f766e);
   --color-brand-dark: color-mix(in srgb, var(--brand, #0f766e) 80%, black);
-  --font-sans: var(--font-bn), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-latin), var(--font-bn), ui-sans-serif, system-ui, sans-serif;
 }
 
 html { scroll-behavior: smooth; }

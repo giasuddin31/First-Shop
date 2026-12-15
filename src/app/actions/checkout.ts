@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { quoteCart, type CartLineInput, type Quote } from "@/lib/pricing";
 import { normalizePhone } from "@/lib/format";
 import { clientInfo } from "@/lib/request";
+import { rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { sendServerEvent, trackingContext } from "@/lib/capi";
 import { notifyNewOrder } from "@/lib/notify";
@@ -22,6 +23,8 @@ const linesSchema = z.array(lineSchema).max(30);
 
 export async function getQuote(lines: CartLineInput[], locationId: string | null, coupon: string | null): Promise<Quote> {
   const parsed = linesSchema.safeParse(lines);
+  // কুপন কোড অনুমান করে বের করা ঠেকাতে
+  if (coupon && !rateLimit(`quote:${(await clientInfo()).ip}`, 60, 60_000)) coupon = null;
   return quoteCart(parsed.success ? parsed.data : [], locationId, coupon?.slice(0, 40) ?? null);
 }
 
@@ -32,6 +35,7 @@ export async function saveAbandoned(data: {
   const jar = await cookies();
   const vid = jar.get("vid")?.value;
   if (!vid || vid.length > 80) return;
+  if (!rateLimit(`abandon:${(await clientInfo()).ip}`, 30, 60_000)) return;
   const phone = normalizePhone(data.phone || "");
   if (!phone) return;
   const lines = linesSchema.safeParse(data.lines);
@@ -73,6 +77,9 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
   if (!phone) return { ok: false, error: "সঠিক মোবাইল নম্বর দিন (যেমন 01XXXXXXXXX)" };
 
   const { ip, userAgent } = await clientInfo();
+  // বট দিয়ে একসাথে অনেক অর্ডার ঠেকানো: এক IP থেকে ১০ মিনিটে সর্বোচ্চ ৫টা চেষ্টা
+  if (!rateLimit(`order:${ip}`, 5, 600_000))
+    return { ok: false, error: "খুব বেশি চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" };
   const { general, checkout } = await getSettings("general", "checkout");
   const blockedMsg = `দুঃখিত, এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে কল করুন ${general.phone}`;
 

@@ -1,0 +1,92 @@
+// ডাটাবেস টেস্ট — দাম, ডেলিভারি চার্জ, আপসেল অফার, কুপন, কুরিয়ার স্ট্যাটাস।
+// লোকাল ডাটাবেস লাগে (DATABASE_URL)। নিজের টেস্ট-ডাটা বানিয়ে শেষে মুছে দেয়।
+import "dotenv/config";
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { db } from "../src/lib/db";
+import { quoteCart } from "../src/lib/pricing";
+import { mapCourierStatus } from "../src/lib/couriers";
+
+const tag = "zz-test-" + Date.now().toString(36);
+let shirt: { id: string; colorId: string; sizeId: string };
+let wallet: string;
+let soldOut: string;
+let dhaka: string, gazipur: string, outside: string;
+
+before(async () => {
+  const zone = async (name: string, charge: number, loc: string) =>
+    (await db.deliveryZone.create({ data: { name: `${tag} ${name}`, charge, locations: { create: { name: `${tag} ${loc}` } } }, include: { locations: true } })).locations[0].id;
+  dhaka = await zone("dhaka", 70, "Dhaka");
+  gazipur = await zone("sub", 100, "Gazipur");
+  outside = await zone("out", 120, "Rajshahi");
+  const w = await db.product.create({ data: { name: "Wallet", slug: `${tag}-w`, price: 450, stock: 10 } });
+  wallet = w.id;
+  const s = await db.product.create({
+    data: {
+      name: "Shirt", slug: `${tag}-s`, price: 650, stock: 5,
+      colors: { create: { name: "Navy", hex: "#001f3f" } },
+      sizes: { create: { name: "XL", priceDiff: 50 } },
+      upsells: { create: { upsellId: wallet, offerType: "PERCENT", offerValue: 20 } },
+    },
+    include: { colors: true, sizes: true },
+  });
+  shirt = { id: s.id, colorId: s.colors[0].id, sizeId: s.sizes[0].id };
+  soldOut = (await db.product.create({ data: { name: "Cap", slug: `${tag}-c`, price: 300, stock: 0 } })).id;
+  await db.coupon.create({ data: { code: tag.toUpperCase(), type: "FIXED", value: 100, minOrder: 1000 } });
+});
+
+after(async () => {
+  await db.coupon.deleteMany({ where: { code: tag.toUpperCase() } });
+  await db.product.deleteMany({ where: { slug: { startsWith: tag } } });
+  await db.deliveryZone.deleteMany({ where: { name: { startsWith: tag } } });
+  await db.$disconnect();
+});
+
+const line = (o: Partial<{ productId: string; colorId: string; sizeId: string; quantity: number; upsellOf: string }>) => ({
+  productId: shirt.id, colorId: shirt.colorId, sizeId: shirt.sizeId, quantity: 1, ...o,
+});
+
+test("জেলা অনুযায়ী ডেলিভারি চার্জ (৭০ / ১০০ / ১২০)", async () => {
+  for (const [loc, fee] of [[dhaka, 70], [gazipur, 100], [outside, 120]] as const) {
+    const q = await quoteCart([line({})], loc, null);
+    assert.deepEqual(q.errors, []);
+    assert.equal(q.subtotal, 700); // 650 + XL 50
+    assert.equal(q.deliveryCharge, fee);
+    assert.equal(q.total, 700 + fee);
+  }
+});
+
+test("আপসেল ২০% ছাড় শুধু মূল প্রোডাক্টের সাথে", async () => {
+  const q = await quoteCart([line({}), { productId: wallet, quantity: 1, upsellOf: shirt.id }], gazipur, null);
+  assert.equal(q.subtotal, 700 + 360);
+  assert.equal(q.total, 1160);
+  const alone = await quoteCart([{ productId: wallet, quantity: 1, upsellOf: shirt.id }], gazipur, null);
+  assert.equal(alone.subtotal, 450);
+});
+
+test("কালার/সাইজ না দিলে ও স্টক না থাকলে এরর", async () => {
+  const q = await quoteCart([{ productId: shirt.id, quantity: 1 }], dhaka, null);
+  assert.equal(q.errors.length, 2);
+  const s = await quoteCart([{ productId: soldOut, quantity: 1 }], dhaka, null);
+  assert.match(s.errors.join(), /স্টকে নেই/);
+  const many = await quoteCart([line({ quantity: 6 })], dhaka, null);
+  assert.match(many.errors.join(), /মাত্র 5টি/);
+});
+
+test("কুপন: সর্বনিম্ন অর্ডার ও ছাড়", async () => {
+  const low = await quoteCart([line({})], dhaka, tag);
+  assert.ok(low.couponError);
+  const ok = await quoteCart([line({ quantity: 2 })], dhaka, tag);
+  assert.equal(ok.couponError, null);
+  assert.equal(ok.total, 1400 - 100 + 70);
+  const bad = await quoteCart([line({})], dhaka, "NOPE");
+  assert.match(bad.couponError || "", /সঠিক নয়/);
+});
+
+test("কুরিয়ার স্ট্যাটাস ম্যাপিং", () => {
+  assert.equal(mapCourierStatus("delivered"), "DELIVERED");
+  assert.equal(mapCourierStatus("Partial Delivered"), "DELIVERED");
+  assert.equal(mapCourierStatus("cancelled"), "RETURNED");
+  assert.equal(mapCourierStatus("Returned"), "RETURNED");
+  assert.equal(mapCourierStatus("in_review"), null);
+});
