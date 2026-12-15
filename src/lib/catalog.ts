@@ -4,12 +4,15 @@ import { db } from "./db";
 export const cardSelect = {
   id: true,
   name: true,
+  nameEn: true,
   slug: true,
   price: true,
   compareAtPrice: true,
   unit: true,
+  unitEn: true,
   points: true,
   shortDescription: true,
+  shortDescriptionEn: true,
   trackStock: true,
   stock: true,
   allowBackorder: true,
@@ -20,12 +23,15 @@ export const cardSelect = {
 export type CardProduct = {
   id: string;
   name: string;
+  nameEn?: string | null;
   slug: string;
   price: number;
   compareAtPrice: number | null;
   unit: string | null;
+  unitEn?: string | null;
   points: number;
   shortDescription: string | null;
+  shortDescriptionEn?: string | null;
   trackStock: boolean;
   stock: number;
   allowBackorder: boolean;
@@ -39,19 +45,19 @@ export function inStock(p: { trackStock: boolean; stock: number; allowBackorder:
 
 /** মূল ক্যাটাগরিগুলো (সাব-ক্যাটাগরি বাদে) — মেনু, হোমপেজ, ফুটার */
 export function navCategories() {
-  return db.category.findMany({ where: { active: true, parentId: null }, orderBy: { sortOrder: "asc" }, select: { name: true, slug: true, image: true, icon: true, id: true } });
+  return db.category.findMany({ where: { active: true, parentId: null }, orderBy: { sortOrder: "asc" }, select: { name: true, nameEn: true, slug: true, image: true, icon: true, id: true } });
 }
 
-export type CategoryNode = { id: string; name: string; slug: string; icon: string | null; image: string | null; children: CategoryNode[] };
+export type CategoryNode = { id: string; name: string; nameEn?: string | null; slug: string; icon: string | null; image: string | null; children: CategoryNode[] };
 
 /** সাইডবারের জন্য ক্যাটাগরি গাছ (মূল → সাব) */
 export async function categoryTree(): Promise<CategoryNode[]> {
   const all = await db.category.findMany({
     where: { active: true },
     orderBy: { sortOrder: "asc" },
-    select: { id: true, name: true, slug: true, icon: true, image: true, parentId: true },
+    select: { id: true, name: true, nameEn: true, slug: true, icon: true, image: true, parentId: true },
   });
-  const byId = new Map(all.map((c) => [c.id, { id: c.id, name: c.name, slug: c.slug, icon: c.icon, image: c.image, children: [] as CategoryNode[] }]));
+  const byId = new Map(all.map((c) => [c.id, { id: c.id, name: c.name, nameEn: c.nameEn, slug: c.slug, icon: c.icon, image: c.image, children: [] as CategoryNode[] }]));
   const roots: CategoryNode[] = [];
   for (const c of all) {
     const node = byId.get(c.id)!;

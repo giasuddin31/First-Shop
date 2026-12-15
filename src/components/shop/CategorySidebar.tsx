@@ -5,9 +5,11 @@ import { useState } from "react";
 import { ChevronRight, LayoutGrid } from "lucide-react";
 import { CategoryIcon } from "@/lib/category-icons";
 import type { CategoryNode } from "@/lib/catalog";
+import { useT } from "./LangProvider";
 
 /** বাম পাশের ক্যাটাগরি মেনু: "সব প্রোডাক্ট" + আইকনসহ ক্যাটাগরি, তীরে চাপলে সাব-ক্যাটাগরি খোলে */
 export default function CategorySidebar({ tree, onNavigate }: { tree: CategoryNode[]; onNavigate?: () => void }) {
+  const t = useT();
   const path = decodeURIComponent(usePathname() || "");
   const active = path.startsWith("/category/") ? path.slice(10) : path === "/shop" ? "__all" : "";
   const isOpenByDefault = (n: CategoryNode) => n.slug === active || n.children.some((c) => c.slug === active);
@@ -18,10 +20,10 @@ export default function CategorySidebar({ tree, onNavigate }: { tree: CategoryNo
   const off = "text-gray-700 hover:bg-gray-100";
 
   return (
-    <nav aria-label="ক্যাটাগরি" className="space-y-0.5">
+    <nav aria-label={t("ক্যাটাগরি")} className="space-y-0.5">
       <Link href="/shop" onClick={onNavigate} className={`${row} ${active === "__all" ? on : off}`}>
         <LayoutGrid size={18} />
-        <span className="flex-1 font-semibold">সব প্রোডাক্ট</span>
+        <span className="flex-1 font-semibold">{t("সব প্রোডাক্ট")}</span>
       </Link>
       {tree.map((n) => {
         const hasKids = n.children.length > 0;
@@ -36,7 +38,7 @@ export default function CategorySidebar({ tree, onNavigate }: { tree: CategoryNo
                   type="button"
                   onClick={() => setOpen((o) => ({ ...o, [n.id]: !expanded }))}
                   aria-expanded={expanded}
-                  aria-label={`${n.name} — সাব-ক্যাটাগরি ${expanded ? "বন্ধ" : "খুলুন"}`}
+                  aria-label={`${n.name} — ${(expanded ? t("সাব-ক্যাটাগরি বন্ধ") : t("সাব-ক্যাটাগরি খুলুন"))}`}
                   className="-my-2 flex h-9 w-9 items-center justify-center rounded-md text-gray-400 hover:bg-gray-200 hover:text-gray-700"
                 >
                   <ChevronRight size={16} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />

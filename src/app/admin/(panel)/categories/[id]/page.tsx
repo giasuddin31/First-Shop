@@ -9,6 +9,7 @@ import { SingleMedia } from "@/components/admin/MediaInput";
 import IconPicker from "@/components/admin/IconPicker";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
 import { deleteCategory, reorderProducts, saveCategory } from "@/app/actions/admin/catalog";
+import { lookupEn } from "@/lib/i18n";
 
 export default async function EditCategory({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("categories.edit");
@@ -44,6 +45,7 @@ export default async function EditCategory({ params, searchParams }: { params: P
           <form action={saveCategory} className="card space-y-3 p-4">
             <input type="hidden" name="id" value={c.id} />
             <div><label className="label">নাম</label><input name="name" defaultValue={c.name} required className="input" /></div>
+            <div><label className="label">নাম (English)</label><input name="nameEn" defaultValue={c.nameEn || ""} placeholder={lookupEn(c.name) ? `খালি থাকলে: ${lookupEn(c.name)}` : "যেমন: Grocery"} className="input" /></div>
             <div><label className="label">URL (slug)</label><input name="slug" defaultValue={c.slug} className="input" /></div>
             <div><label className="label">বর্ণনা</label><textarea name="description" rows={2} defaultValue={c.description || ""} className="input" /></div>
             <div><label className="label">মূল ক্যাটাগরি (সাব-ক্যাটাগরি বানাতে)</label>

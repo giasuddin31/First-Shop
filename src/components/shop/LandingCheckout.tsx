@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import CheckoutForm, { type CheckoutLine, type Location } from "./CheckoutForm";
 import { taka } from "@/lib/format";
+import { useT } from "./LangProvider";
 
 type LP = {
   id: string; slug: string; name: string; price: number; compareAtPrice: number | null; image: string | null;
@@ -16,6 +17,7 @@ type Pick = { on: boolean; qty: number; colorId: string | null; sizeId: string |
 export default function LandingCheckout({ products, locations, texts, landingSlug }: {
   products: LP[]; locations: Location[]; texts: { title: string; buttonText: string; note: string }; landingSlug: string;
 }) {
+  const t = useT();
   const [picks, setPicks] = useState<Record<string, Pick>>(() =>
     Object.fromEntries(
       products.map((p) => [p.id, {
@@ -50,7 +52,7 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
     <div>
       {products.length > 0 && (
         <div className="card mb-6 p-5">
-          <h2 className="mb-4 text-lg font-bold">প্রোডাক্ট বাছাই করুন</h2>
+          <h2 className="mb-4 text-lg font-bold">{t("প্রোডাক্ট বাছাই করুন")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {products.map((p) => {
               const k = picks[p.id];
@@ -68,7 +70,7 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
                         <span className="font-bold text-brand">{taka(p.price)}</span>
                         {p.compareAtPrice && p.compareAtPrice > p.price && <span className="ml-2 text-sm text-gray-400 line-through">{taka(p.compareAtPrice)}</span>}
                       </div>
-                      {!p.inStock && <div className="text-xs text-red-600">স্টক আউট</div>}
+                      {!p.inStock && <div className="text-xs text-red-600">{t("স্টক আউট")}</div>}
                     </div>
                   </label>
                   {k.on && (
@@ -94,7 +96,7 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
                         </div>
                       )}
                       <div className="flex items-center gap-2 text-sm">
-                        পরিমাণ:
+                        {t("পরিমাণ")}:
                         <div className="flex items-center rounded border border-gray-300 bg-white">
                           <button type="button" onClick={() => set(p.id, { qty: Math.max(1, k.qty - 1) })} className="p-1"><Minus size={14} /></button>
                           <span className="w-7 text-center">{k.qty}</span>

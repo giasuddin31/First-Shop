@@ -4,7 +4,7 @@ export default function Avatar({ src, name, size = 40, className = "" }: { src?:
   const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={name ? `${name}-এর ছবি` : "প্রোফাইল ছবি"} width={size} height={size} style={style} className={`shrink-0 rounded-full object-cover ${className}`} />;
+    return <img src={src} alt={name || ""} width={size} height={size} style={style} className={`shrink-0 rounded-full object-cover ${className}`} />;
   }
   return (
     <span aria-hidden="true" style={style} className={`flex shrink-0 items-center justify-center rounded-full bg-brand/10 font-bold text-brand ${className}`}>

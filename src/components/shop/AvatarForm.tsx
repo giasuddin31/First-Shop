@@ -3,6 +3,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { Camera, Trash2 } from "lucide-react";
 import { removeCustomerAvatar, uploadCustomerAvatar, type AvatarState } from "@/app/actions/account";
 import Avatar from "./Avatar";
+import { useT } from "./LangProvider";
 
 const LIMIT = 3 * 1024 * 1024;
 
@@ -30,6 +31,7 @@ export default function AvatarForm({ src, name }: { src: string | null; name: st
   const [localError, setLocalError] = useState<string | null>(null);
   const [last, setLast] = useState<"up" | "rm" | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const t = useT();
   const busy = uploading || removing;
   const state: AvatarState = last === "rm" ? rmState : upState;
   const msg = localError || state?.error;
@@ -39,9 +41,9 @@ export default function AvatarForm({ src, name }: { src: string | null; name: st
     e.target.value = "";
     if (!f) return;
     setLocalError(null);
-    if (!f.type.startsWith("image/")) return setLocalError("শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে");
+    if (!f.type.startsWith("image/")) return setLocalError(t("শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে"));
     const small = await shrink(f);
-    if (small.size > LIMIT) return setLocalError("ছবি ৩MB-এর বেশি — ছোট একটা ছবি দিন");
+    if (small.size > LIMIT) return setLocalError(t("ছবি ৩MB-এর বেশি — ছোট একটা ছবি দিন"));
     const fd = new FormData();
     fd.set("avatar", small);
     setLast("up");
@@ -50,22 +52,22 @@ export default function AvatarForm({ src, name }: { src: string | null; name: st
 
   return (
     <div className="flex items-center gap-4">
-      <button type="button" onClick={() => input.current?.click()} disabled={busy} className="group relative rounded-full" aria-label="প্রোফাইল ছবি বদলান">
+      <button type="button" onClick={() => input.current?.click()} disabled={busy} className="group relative rounded-full" aria-label={t("প্রোফাইল ছবি বদলান")}>
         <Avatar src={src} name={name} size={80} className={busy ? "opacity-50" : ""} />
         <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-accent text-white"><Camera size={14} /></span>
       </button>
       <div className="min-w-0 space-y-1.5 text-sm">
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => input.current?.click()} disabled={busy} className="btn-outline px-3 py-1.5 text-xs">
-            {uploading ? "আপলোড হচ্ছে..." : src ? "ছবি বদলান" : "ছবি দিন"}
+            {uploading ? t("আপলোড হচ্ছে...") : src ? t("ছবি বদলান") : t("ছবি দিন")}
           </button>
           {src && (
             <button type="button" disabled={busy} onClick={() => { setLast("rm"); setLocalError(null); startTransition(() => remove()); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-red-600 hover:bg-red-50">
-              <Trash2 size={13} /> {removing ? "সরানো হচ্ছে..." : "সরান"}
+              <Trash2 size={13} /> {(removing ? t("সরানো হচ্ছে...") : t("সরান"))}
             </button>
           )}
         </div>
-        {msg ? <p className="text-xs text-red-600">{msg}</p> : state?.ok ? <p className="text-xs text-green-700">{state.ok}</p> : <p className="text-xs text-gray-500">JPG, PNG বা WebP</p>}
+        {msg ? <p className="text-xs text-red-600">{t(msg)}</p> : state?.ok ? <p className="text-xs text-green-700">{t(state.ok)}</p> : <p className="text-xs text-gray-500">{t("JPG, PNG বা WebP")}</p>}
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={onPick} className="hidden" />
     </div>

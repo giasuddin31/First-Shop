@@ -16,25 +16,33 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <SettingsForm settingKey="general" back="/admin/settings" values={s.general} title="সাইট ও যোগাযোগ" fields={[
         { name: "siteName", label: "সাইটের নাম / ব্র্যান্ড" },
         { name: "tagline", label: "ট্যাগলাইন" },
+        { name: "taglineEn", label: "ট্যাগলাইন (English)", hint: "ইংরেজির ঘরগুলো খালি রাখলে কাস্টমার ইংরেজিতে দেখলেও বাংলাটাই দেখাবে" },
         { name: "logo", label: "লোগো", type: "image" },
         { name: "favicon", label: "ফেভিকন (ব্রাউজার ট্যাবের ছোট আইকন)", type: "image" },
         { name: "primaryColor", label: "ব্র্যান্ড কালার", type: "color" },
         { name: "accentColor", label: "অর্ডার বাটনের কালার", type: "color" },
         { name: "backgroundColor", label: "পেজের ব্যাকগ্রাউন্ড কালার", type: "color" },
         { name: "announcement", label: "উপরের ঘোষণা বার (খালি রাখলে দেখাবে না)" },
+        { name: "announcementEn", label: "উপরের ঘোষণা বার (English)" },
         { name: "headerButtonText", label: "হেডারের অর্ডার বাটনের লেখা" },
+        { name: "headerButtonTextEn", label: "হেডারের অর্ডার বাটনের লেখা (English)" },
         { name: "headerButtonLink", label: "হেডারের অর্ডার বাটনের লিংক", placeholder: "/shop বা /lp/offer" },
         { name: "phone", label: "ফোন" },
         { name: "whatsapp", label: "WhatsApp নম্বর (খালি রাখলে ভাসমান বাটন দেখাবে না)" },
         { name: "email", label: "ইমেইল" },
         { name: "address", label: "ঠিকানা", type: "textarea", rows: 2 },
+        { name: "addressEn", label: "ঠিকানা (English — বাংলায় লেখা থাকলে)", type: "textarea", rows: 2 },
         { name: "mapEmbedUrl", label: "গুগল ম্যাপ embed লিংক", hint: "Google Maps-এ লোকেশন খুলে Share > Embed a map থেকে src=\"...\" অংশের লিংকটি দিন" },
       ]} />
       <SettingsForm settingKey="checkout" back="/admin/settings" values={s.checkout} title="চেকআউট ও ফেক অর্ডার সুরক্ষা" fields={[
         { name: "title", label: "চেকআউট ফর্মের শিরোনাম" },
+        { name: "titleEn", label: "চেকআউট ফর্মের শিরোনাম (English)" },
         { name: "buttonText", label: "অর্ডার বাটনের লেখা" },
+        { name: "buttonTextEn", label: "অর্ডার বাটনের লেখা (English)" },
         { name: "note", label: "পেমেন্টের নিচের লেখা" },
+        { name: "noteEn", label: "পেমেন্টের নিচের লেখা (English)" },
         { name: "thankYouText", label: "থ্যাংক-ইউ পেজের লেখা", type: "textarea", rows: 2 },
+        { name: "thankYouTextEn", label: "থ্যাংক-ইউ পেজের লেখা (English)", type: "textarea", rows: 2 },
         { name: "maxOrdersPerPhoneDay", label: "একই মোবাইল থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number", hint: "০ দিলে কোনো সীমা থাকবে না" },
         { name: "maxOrdersPerIpDay", label: "একই IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number" },
       ]} />
@@ -42,7 +50,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "enabled", label: "পয়েন্ট সিস্টেম চালু", type: "checkbox" },
         { name: "threshold", label: "কত পয়েন্ট হলে গিফট", type: "number" },
         { name: "giftName", label: "গিফটের নাম" },
+        { name: "giftNameEn", label: "গিফটের নাম (English)" },
         { name: "note", label: "কাস্টমারকে দেখানো লেখা", type: "textarea" },
+        { name: "noteEn", label: "কাস্টমারকে দেখানো লেখা (English)", type: "textarea" },
       ]} />
       <SettingsForm settingKey="courier" back="/admin/settings" values={s.courier} title="কুরিয়ার (Steadfast / Pathao)" description={<>API দিলে অর্ডার পেজ থেকে এক ক্লিকে পার্সেল বুক হবে, কুরিয়ারের স্ট্যাটাস (ডেলিভারড/রিটার্ন) নিজে থেকে অর্ডারে আসবে, আর কাস্টমারের আগের ডেলিভারি রেকর্ড দেখা যাবে। Steadfast webhook URL: <code>/api/courier/steadfast</code></>} fields={[
         { name: "steadfastEnabled", label: "Steadfast চালু", type: "checkbox" },

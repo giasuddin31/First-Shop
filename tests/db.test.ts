@@ -70,7 +70,12 @@ test("কালার/সাইজ না দিলে ও স্টক না �
   const s = await quoteCart([{ productId: soldOut, quantity: 1 }], dhaka, null);
   assert.match(s.errors.join(), /স্টকে নেই/);
   const many = await quoteCart([line({ quantity: 6 })], dhaka, null);
-  assert.match(many.errors.join(), /মাত্র 5টি/);
+  assert.match(many.errors.join(), /মাত্র ৫টি/);
+  // কাস্টমার ইংরেজিতে থাকলে বার্তাও ইংরেজিতে
+  const manyEn = await quoteCart([line({ quantity: 6 })], dhaka, null, "en");
+  assert.match(manyEn.errors.join(), /Only 5 of/);
+  const badEn = await quoteCart([line({})], dhaka, "NOPE", "en");
+  assert.equal(badEn.couponError, "Invalid coupon code");
 });
 
 test("কুপন: সর্বনিম্ন অর্ডার ও ছাড়", async () => {
@@ -197,7 +202,7 @@ test("Excel ইমপোর্ট: বাংলা কলাম/সংখ্য�
   const { parseRows, importProducts } = await import("../src/lib/product-import");
   const { parseCsv } = await import("../src/lib/csv");
   const root = `${tag} ইমপোর্ট`;
-  const csv = `নাম,দাম,MRP,ইউনিট,মূল ক্যাটাগরি,সাব-ক্যাটাগরি,স্টক,কালার,চালু\n"${tag} চাল, মিনিকেট","৳ ৪২০","৪৬০",৫ কেজি,${root},চাল,১২,,হ্যাঁ\n${tag} শার্ট,650,500,,${root},,,"লাল, কালো",না\n,100\n${tag} ভুল,abc`;
+  const csv = `নাম,নাম (English),দাম,MRP,ইউনিট,মূল ক্যাটাগরি,সাব-ক্যাটাগরি,স্টক,কালার,চালু\n"${tag} চাল, মিনিকেট",Miniket Rice,"৳ ৪২০","৪৬০",৫ কেজি,${root},চাল,১২,,হ্যাঁ\n${tag} শার্ট,,650,500,,${root},,,"লাল, কালো",না\n,,100\n${tag} ভুল,,abc`;
   const { items, errors } = parseRows(parseCsv(csv));
   assert.equal(items.length, 2);
   assert.equal(errors.length, 2); // নাম নেই + দাম ভুল
@@ -212,6 +217,7 @@ test("Excel ইমপোর্ট: বাংলা কলাম/সংখ্য�
     assert.deepEqual([r2.created, r2.updated, r2.categoriesCreated], [0, 2, 0]);
     const rice = await db.product.findFirstOrThrow({ where: { name: `${tag} চাল, মিনিকেট` }, include: { category: { include: { parent: true } } } });
     assert.equal(rice.stock, 12);
+    assert.equal(rice.nameEn, "Miniket Rice");
     assert.equal(rice.trackStock, true);
     assert.equal(rice.category?.name, "চাল");
     assert.equal(rice.category?.parent?.name, root);

@@ -7,18 +7,29 @@ import { getSettings } from "@/lib/settings";
 import { currentCustomer } from "@/lib/customer-auth";
 import { taka } from "@/lib/format";
 import PurchaseTracker from "@/components/shop/PurchaseTracker";
+import { getLang } from "@/lib/i18n/server";
+import { localize, makeT, pick, placeName } from "@/lib/i18n";
 
-export const metadata = { title: "ধন্যবাদ", robots: { index: false } };
+
+export async function generateMetadata() {
+  return { title: makeT(await getLang())("ধন্যবাদ"), robots: { index: false } };
+}
 
 export default async function ThankYou({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const order = await db.order.findUnique({ where: { publicToken: token }, include: { items: true } });
   if (!order) notFound();
-  const [{ checkout, general, rewards }, me, cust] = await Promise.all([
+  const lang = await getLang();
+  const t = makeT(lang);
+  // অর্ডারে নাম বাংলায় সেভ থাকে — ইংরেজিতে প্রোডাক্টের ইংরেজি নাম
+  const enNames = lang === "en"
+    ? new Map((await db.product.findMany({ where: { id: { in: order.items.map((i) => i.productId!).filter(Boolean) } }, select: { id: true, nameEn: true } })).map((p) => [p.id, p.nameEn]))
+    : new Map<string, string | null>();
+  const [{ checkout, general, rewards }, me, cust] = localize(lang, await Promise.all([
     getSettings("checkout", "general", "rewards"),
     currentCustomer(),
     order.customerId ? db.customer.findUnique({ where: { id: order.customerId }, select: { passwordHash: true } }) : null,
-  ]);
+  ]));
   const hasAccount = !!cust?.passwordHash;
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -31,48 +42,48 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
       />
       <div className="text-center">
         <CheckCircle2 className="mx-auto text-green-600" size={64} />
-        <h1 className="mt-4 text-2xl font-bold">ধন্যবাদ, {order.customerName}!</h1>
+        <h1 className="mt-4 text-2xl font-bold">{t("ধন্যবাদ, {name}!", { name: order.customerName })}</h1>
         <p className="mt-2 text-gray-600">{checkout.thankYouText}</p>
-        <p className="mt-3 inline-block rounded-lg bg-gray-100 px-4 py-2 font-semibold">অর্ডার নম্বর: #{order.number}</p>
+        <p className="mt-3 inline-block rounded-lg bg-gray-100 px-4 py-2 font-semibold">{t("অর্ডার নম্বর")}: #{order.number}</p>
       </div>
       <div className="card mt-8 p-5">
-        <h2 className="mb-3 font-bold">অর্ডার সামারি</h2>
+        <h2 className="mb-3 font-bold">{t("অর্ডার সামারি")}</h2>
         <ul className="divide-y divide-gray-100 text-sm">
           {order.items.map((i) => (
             <li key={i.id} className="flex justify-between gap-3 py-2">
-              <span>{i.name}{i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join(" / ")})` : ""} × {i.quantity}{i.offerNote ? ` — 🎁 ${i.offerNote}` : ""}</span>
+              <span>{pick(lang, i.name, i.productId ? enNames.get(i.productId) : null)}{i.color || i.size ? ` (${[i.color && pick(lang, i.color), i.size].filter(Boolean).join(" / ")})` : ""} × {i.quantity}{i.offerNote ? ` — 🎁 ${pick(lang, i.offerNote)}` : ""}</span>
               <span className="font-medium">{taka(i.lineTotal)}</span>
             </li>
           ))}
         </ul>
         <dl className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">
-          <div className="flex justify-between"><dt>সাবটোটাল</dt><dd>{taka(order.subtotal)}</dd></div>
-          {order.discount > 0 && <div className="flex justify-between text-green-700"><dt>ছাড়</dt><dd>-{taka(order.discount)}</dd></div>}
-          <div className="flex justify-between"><dt>ডেলিভারি চার্জ</dt><dd>{order.deliveryCharge ? taka(order.deliveryCharge) : "ফ্রি"}</dd></div>
-          <div className="flex justify-between text-lg font-bold"><dt>সর্বমোট (ক্যাশ অন ডেলিভারি)</dt><dd className="text-brand">{taka(order.total)}</dd></div>
+          <div className="flex justify-between"><dt>{t("সাবটোটাল")}</dt><dd>{taka(order.subtotal)}</dd></div>
+          {order.discount > 0 && <div className="flex justify-between text-green-700"><dt>{t("ছাড়")}</dt><dd>-{taka(order.discount)}</dd></div>}
+          <div className="flex justify-between"><dt>{t("ডেলিভারি চার্জ")}</dt><dd>{order.deliveryCharge ? taka(order.deliveryCharge) : t("ফ্রি")}</dd></div>
+          <div className="flex justify-between text-lg font-bold"><dt>{t("সর্বমোট (ক্যাশ অন ডেলিভারি)")}</dt><dd className="text-brand">{taka(order.total)}</dd></div>
         </dl>
         <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm">
-          <div><b>ডেলিভারি ঠিকানা:</b> {order.address}, {order.district}</div>
-          <div><b>মোবাইল:</b> {order.phone}</div>
+          <div><b>{t("ডেলিভারি ঠিকানা")}:</b> {order.address}, {placeName(lang, order.district)}</div>
+          <div><b>{t("মোবাইল")}:</b> {order.phone}</div>
         </div>
       </div>
       {rewards.enabled && order.customerId && (
         <div className="mt-6 rounded-2xl bg-brand p-5 text-white">
-          <div className="text-lg font-bold">{order.points > 0 ? `🎁 এই অর্ডার ডেলিভারি হলে পাবেন ${order.points} পয়েন্ট` : "🎁 পয়েন্ট জমিয়ে গিফট পান"}</div>
+          <div className="text-lg font-bold">🎁 {order.points > 0 ? t("এই অর্ডার ডেলিভারি হলে পাবেন {n} পয়েন্ট", { n: order.points }) : t("পয়েন্ট জমিয়ে গিফট পান")}</div>
           <p className="mt-1 text-sm text-white/85">{rewards.note}</p>
           {me ? (
-            <Link href="/account" className="btn-accent mt-4">আমার অ্যাকাউন্ট দেখুন</Link>
+            <Link href="/account" className="btn-accent mt-4">{t("আমার অ্যাকাউন্ট দেখুন")}</Link>
           ) : hasAccount ? (
-            <Link href="/account/login" className="btn-accent mt-4">লগইন করে পয়েন্ট দেখুন</Link>
+            <Link href="/account/login" className="btn-accent mt-4">{t("লগইন করে পয়েন্ট দেখুন")}</Link>
           ) : (
-            <Link href={`/account/login?t=${order.publicToken}`} className="btn-accent mt-4">এক ক্লিকে অ্যাকাউন্ট খুলুন</Link>
+            <Link href={`/account/login?t=${order.publicToken}`} className="btn-accent mt-4">{t("এক ক্লিকে অ্যাকাউন্ট খুলুন")}</Link>
           )}
         </div>
       )}
-      <p className="mt-6 text-center text-sm text-gray-600">যেকোনো প্রয়োজনে কল করুন: <a href={`tel:${general.phone}`} className="font-semibold text-brand">{general.phone}</a></p>
-      <div className="mt-6 text-center"><Link href="/" className="btn-outline">হোমপেজে ফিরে যান</Link></div>
+      <p className="mt-6 text-center text-sm text-gray-600">{t("যেকোনো প্রয়োজনে কল করুন")}: <a href={`tel:${general.phone}`} className="font-semibold text-brand">{general.phone}</a></p>
+      <div className="mt-6 text-center"><Link href="/" className="btn-outline">{t("হোমপেজে ফিরে যান")}</Link></div>
       </div>
-      <CartSuggestions title="আপনার অর্ডারের সাথে মিলিয়ে আরও প্রোডাক্ট" productIds={order.items.map((i) => i.productId).filter((x): x is string => !!x)} />
+      <CartSuggestions title={t("আপনার অর্ডারের সাথে মিলিয়ে আরও প্রোডাক্ট")} productIds={order.items.map((i) => i.productId).filter((x): x is string => !!x)} />
     </div>
   );
 }

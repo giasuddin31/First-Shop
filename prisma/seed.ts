@@ -12,6 +12,7 @@ import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PAGES } from "./seed-pages";
+import { fillEnglishPages, PAGES_EN } from "./seed-pages-en";
 import { addDefaultCategories } from "../src/lib/default-categories";
 import { addStarterBanners } from "../src/lib/default-banners";
 
@@ -76,8 +77,10 @@ async function main() {
 
   // পেজ
   for (const p of PAGES) {
-    await db.page.upsert({ where: { slug: p.slug }, create: p, update: {} });
+    await db.page.upsert({ where: { slug: p.slug }, create: { ...p, ...PAGES_EN[p.slug] }, update: {} });
   }
+  // আগের ইনস্টলে পেজ থাকলে, শুধু ইংরেজি লেখা খালি থাকলে বসানো
+  await fillEnglishPages(db);
 
   // শুরুর ক্যাটাগরি — শুধু একদম নতুন ইনস্টলে (ডিলিট করা ক্যাটাগরি আবার ফিরে আসবে না)
   if (!process.env.SEED_DEMO && (await db.category.count()) === 0) {
@@ -95,7 +98,7 @@ async function main() {
     const c2 = await db.category.create({ data: { name: "এক্সেসরিজ", slug: "accessories", icon: "watch", sortOrder: 1, image: await placeholder("Accessories", "#7c3aed") } });
     const p1 = await db.product.create({
       data: {
-        name: "প্রিমিয়াম কটন টি-শার্ট", slug: "premium-cotton-tshirt", price: 650, compareAtPrice: 850, stock: 40, categoryId: c1.id, sortOrder: 0, featured: true,
+        name: "প্রিমিয়াম কটন টি-শার্ট", nameEn: "Premium Cotton T-shirt", slug: "premium-cotton-tshirt", price: 650, compareAtPrice: 850, stock: 40, categoryId: c1.id, sortOrder: 0, featured: true,
         shortDescription: "১০০% কটন, আরামদায়ক ও টেকসই।",
         description: "<p>নরম ও আরামদায়ক কটন কাপড়ে তৈরি। প্রতিদিনের ব্যবহারের জন্য পারফেক্ট।</p><ul><li>কাপড়: ১০০% কটন</li><li>GSM: 180</li><li>ধোয়ার পরে রং নষ্ট হয় না</li></ul>",
         images: { create: [{ url: await placeholder("T-Shirt", "#111827"), sortOrder: 0 }, { url: await placeholder("T-Shirt Back", "#374151"), sortOrder: 1 }] },
@@ -109,14 +112,14 @@ async function main() {
     });
     const p2 = await db.product.create({
       data: {
-        name: "লেদার ওয়ালেট", slug: "leather-wallet", price: 450, compareAtPrice: 600, stock: 25, categoryId: c2.id, sortOrder: 0,
+        name: "লেদার ওয়ালেট", nameEn: "Leather Wallet", slug: "leather-wallet", price: 450, compareAtPrice: 600, stock: 25, categoryId: c2.id, sortOrder: 0,
         shortDescription: "খাঁটি চামড়ার স্লিম ওয়ালেট।",
         images: { create: [{ url: await placeholder("Wallet", "#92400e") }] },
       },
     });
     const p3 = await db.product.create({
       data: {
-        name: "স্পোর্টস ক্যাপ", slug: "sports-cap", price: 300, stock: 0, categoryId: c2.id, sortOrder: 1,
+        name: "স্পোর্টস ক্যাপ", nameEn: "Sports Cap", slug: "sports-cap", price: 300, stock: 0, categoryId: c2.id, sortOrder: 1,
         images: { create: [{ url: await placeholder("Cap", "#be123c") }] },
       },
     });

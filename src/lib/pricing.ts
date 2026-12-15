@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { localize, placeName, translate, type Lang } from "./i18n";
 
 // কার্ট থেকে আসা একেকটা লাইন
 export type CartLineInput = {
@@ -49,17 +50,20 @@ export const OFFER_LABEL: Record<string, string> = {
   BUY2GET1: "২টা কিনলে ১টা ফ্রি",
 };
 
-export function offerText(type: string, value: number) {
-  if (type === "PERCENT") return `${value}% ছাড়`;
-  if (type === "FIXED") return `৳${value} ছাড়`;
-  return OFFER_LABEL[type] || "";
+export function offerText(type: string, value: number, lang: Lang = "bn") {
+  if (type === "PERCENT") return translate(lang, "{n}% ছাড়", { n: value });
+  if (type === "FIXED") return translate(lang, "৳{n} ছাড়", { n: value });
+  return OFFER_LABEL[type] ? translate(lang, OFFER_LABEL[type]) : "";
 }
 
 export async function quoteCart(
   input: CartLineInput[],
   locationId: string | null,
   couponCode: string | null,
+  /** কাস্টমারকে দেখানোর ভাষা — অর্ডার সেভের সময় বাংলা (অ্যাডমিন যেন বাংলায় দেখে) */
+  lang: Lang = "bn",
 ): Promise<Quote> {
+  const tr = (bn: string, vars?: Record<string, string | number>) => translate(lang, bn, vars);
   const errors: string[] = [];
   const clean = input
     .filter((l) => l && typeof l.productId === "string")
@@ -67,7 +71,7 @@ export async function quoteCart(
     .slice(0, 30);
 
   const ids = [...new Set(clean.flatMap((l) => [l.productId, l.upsellOf].filter(Boolean) as string[]))];
-  const products = await db.product.findMany({
+  const products = localize(lang, await db.product.findMany({
     where: { id: { in: ids }, active: true },
     include: {
       images: { orderBy: { sortOrder: "asc" }, take: 1 },
@@ -75,7 +79,7 @@ export async function quoteCart(
       sizes: true,
       upsells: true,
     },
-  });
+  }));
   const byId = new Map(products.map((p) => [p.id, p]));
   const cartProductIds = new Set(clean.filter((l) => !l.upsellOf).map((l) => l.productId));
 
@@ -86,13 +90,13 @@ export async function quoteCart(
   for (const l of clean) {
     const p = byId.get(l.productId);
     if (!p) {
-      errors.push("একটি প্রোডাক্ট আর পাওয়া যাচ্ছে না, কার্ট থেকে সরানো হয়েছে");
+      errors.push(tr("একটি প্রোডাক্ট আর পাওয়া যাচ্ছে না, কার্ট থেকে সরানো হয়েছে"));
       continue;
     }
     const color = l.colorId ? p.colors.find((c) => c.id === l.colorId) : null;
     const size = l.sizeId ? p.sizes.find((s) => s.id === l.sizeId) : null;
-    if (p.colors.length && !color) errors.push(`"${p.name}" — কালার সিলেক্ট করুন`);
-    if (p.sizes.length && !size) errors.push(`"${p.name}" — সাইজ সিলেক্ট করুন`);
+    if (p.colors.length && !color) errors.push(tr("\"{name}\" — কালার সিলেক্ট করুন", { name: p.name }));
+    if (p.sizes.length && !size) errors.push(tr("\"{name}\" — সাইজ সিলেক্ট করুন", { name: p.name }));
 
     const unitPrice = p.price + (size?.priceDiff ?? 0);
     let discount = 0;
@@ -104,7 +108,7 @@ export async function quoteCart(
       const rule = parent?.upsells.find((u) => u.upsellId === p.id);
       if (rule) {
         isUpsell = true;
-        offerNote = offerText(rule.offerType, rule.offerValue) || null;
+        offerNote = offerText(rule.offerType, rule.offerValue, lang) || null;
         if (rule.offerType === "FREE_DELIVERY") freeDelivery = true;
         if (rule.offerType === "PERCENT")
           discount = Math.round((unitPrice * l.quantity * Math.min(100, rule.offerValue)) / 100);
@@ -134,7 +138,7 @@ export async function quoteCart(
   for (const [pid, q] of qtyByProduct) {
     const p = byId.get(pid)!;
     if (p.trackStock && !p.allowBackorder && p.stock < q) {
-      errors.push(p.stock <= 0 ? `"${p.name}" স্টকে নেই` : `"${p.name}" মাত্র ${p.stock}টি স্টকে আছে`);
+      errors.push(p.stock <= 0 ? tr("\"{name}\" স্টকে নেই", { name: p.name }) : tr("\"{name}\" মাত্র {n}টি স্টকে আছে", { name: p.name, n: p.stock }));
     }
   }
 
@@ -149,7 +153,7 @@ export async function quoteCart(
       include: { zone: true },
     });
     if (loc) {
-      location = { id: loc.id, name: loc.name, zone: loc.zone.name };
+      location = { id: loc.id, name: placeName(lang, loc.name), zone: tr(loc.zone.name) };
       deliveryCharge = loc.zone.charge;
     }
   }
@@ -161,17 +165,17 @@ export async function quoteCart(
   if (couponCode?.trim()) {
     const c = await db.coupon.findUnique({ where: { code: couponCode.trim().toUpperCase() } });
     const now = new Date();
-    if (!c || !c.active) couponError = "কুপন কোডটি সঠিক নয়";
-    else if ((c.startsAt && c.startsAt > now) || (c.endsAt && c.endsAt < now)) couponError = "কুপনের মেয়াদ নেই";
-    else if (c.maxUses != null && c.usedCount >= c.maxUses) couponError = "কুপনটির ব্যবহার সীমা শেষ";
-    else if (subtotal < c.minOrder) couponError = `কমপক্ষে ৳${c.minOrder} অর্ডারে এই কুপন প্রযোজ্য`;
+    if (!c || !c.active) couponError = tr("কুপন কোডটি সঠিক নয়");
+    else if ((c.startsAt && c.startsAt > now) || (c.endsAt && c.endsAt < now)) couponError = tr("কুপনের মেয়াদ নেই");
+    else if (c.maxUses != null && c.usedCount >= c.maxUses) couponError = tr("কুপনটির ব্যবহার সীমা শেষ");
+    else if (subtotal < c.minOrder) couponError = tr("কমপক্ষে ৳{n} অর্ডারে এই কুপন প্রযোজ্য", { n: c.minOrder });
     else {
       if (c.type === "PERCENT") discount = Math.round((subtotal * Math.min(100, c.value)) / 100);
       if (c.type === "FIXED") discount = Math.min(subtotal, c.value);
       if (c.type === "FREE_DELIVERY") freeDelivery = true;
       coupon = {
         code: c.code,
-        note: c.type === "FREE_DELIVERY" ? "ফ্রি ডেলিভারি" : c.type === "PERCENT" ? `${c.value}% ছাড়` : `৳${c.value} ছাড়`,
+        note: offerText(c.type, c.value, lang),
       };
     }
   }

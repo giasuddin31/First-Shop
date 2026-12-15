@@ -12,6 +12,7 @@ import { getSettings } from "@/lib/settings";
 import { sendServerEvent, trackingContext } from "@/lib/capi";
 import { notifyNewOrder } from "@/lib/notify";
 import { moveStock } from "@/lib/stock";
+import { asLang, translate } from "@/lib/i18n";
 
 const lineSchema = z.object({
   productId: z.string().max(40),
@@ -22,11 +23,11 @@ const lineSchema = z.object({
 });
 const linesSchema = z.array(lineSchema).max(30);
 
-export async function getQuote(lines: CartLineInput[], locationId: string | null, coupon: string | null): Promise<Quote> {
+export async function getQuote(lines: CartLineInput[], locationId: string | null, coupon: string | null, lang?: string): Promise<Quote> {
   const parsed = linesSchema.safeParse(lines);
   // কুপন কোড অনুমান করে বের করা ঠেকাতে
   if (coupon && !rateLimit(`quote:${(await clientInfo()).ip}`, 60, 60_000)) coupon = null;
-  return quoteCart(parsed.success ? parsed.data : [], locationId, coupon?.slice(0, 40) ?? null);
+  return quoteCart(parsed.success ? parsed.data : [], locationId, coupon?.slice(0, 40) ?? null, asLang(lang));
 }
 
 /** চেকআউট ফর্মে ফোন নম্বর দিলেই অ্যাবান্ডনড লিস্টে সেভ — অর্ডার করলে "recovered" হয়ে যায় */
@@ -70,7 +71,21 @@ const orderSchema = z.object({
 
 export type PlaceOrderResult = { ok: true; token: string } | { ok: false; error: string };
 
-export async function placeOrder(input: z.input<typeof orderSchema>): Promise<PlaceOrderResult> {
+export async function placeOrder(input: z.input<typeof orderSchema>, langInput?: string): Promise<PlaceOrderResult> {
+  const lang = asLang(langInput);
+  const r = await placeOrderBn(input);
+  // অর্ডার বাংলায় সেভ হয়; কাস্টমার ইংরেজিতে থাকলে ভুলের বার্তা ইংরেজিতে
+  if (r.ok) return r;
+  if (lang === "bn") return { ok: false, error: r.error.replace(/^@quote/, "") };
+  if (r.error.startsWith("@quote")) {
+    const q = await quoteCart(input.lines as CartLineInput[], input.locationId ?? null, input.coupon || null, lang);
+    return { ok: false, error: q.errors[0] || q.couponError || translate(lang, "তথ্য সঠিক নয়") };
+  }
+  const m = r.error.match(/^(.*?)(\s01\d{9})?$/);
+  return { ok: false, error: translate(lang, m?.[1] ?? r.error) + (m?.[2] ?? "") };
+}
+
+async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOrderResult> {
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়" };
   const d = parsed.data;
@@ -100,10 +115,10 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
     return { ok: false, error: `আপনি ইতিমধ্যে অর্ডার করেছেন। নতুন অর্ডারের জন্য কল করুন ${general.phone}` };
 
   const q = await quoteCart(d.lines, d.locationId, d.coupon || null);
-  if (q.errors.length) return { ok: false, error: q.errors[0] };
+  if (q.errors.length) return { ok: false, error: "@quote" + q.errors[0] };
   if (!q.lines.length) return { ok: false, error: "কার্ট খালি" };
   if (!q.location) return { ok: false, error: "জেলা/এলাকা সিলেক্ট করুন" };
-  if (d.coupon && q.couponError) return { ok: false, error: q.couponError };
+  if (d.coupon && q.couponError) return { ok: false, error: "@quote" + q.couponError };
 
   const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true } }) : null;
   const token = crypto.randomBytes(16).toString("base64url");

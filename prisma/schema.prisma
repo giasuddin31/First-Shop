@@ -68,6 +68,7 @@ model LoginAttempt {
 model Category {
   id             String    @id @default(cuid())
   name           String
+  nameEn         String? // ইংরেজি নাম (খালি = বাংলাটাই)
   slug           String    @unique
   description    String?
   image          String?
@@ -98,12 +99,16 @@ enum OfferType {
 model Product {
   id               String   @id @default(cuid())
   name             String
+  nameEn           String? // ইংরেজি নাম
   slug             String   @unique
   shortDescription String?
+  shortDescriptionEn String?
   description      String? // HTML
+  descriptionEn    String? // ইংরেজি বিবরণ (HTML)
   price            Int // টাকা
   compareAtPrice   Int? // MRP / কাটা দাম
   unit             String? // পরিমাণ/ইউনিট, যেমন "৫ লিটার", "১ কেজি"
+  unitEn           String? // খালি থাকলে "৫ লিটার" → "5 L" নিজে থেকে
   points           Int      @default(0) // কার্ডে "+১ পয়েন্ট" ব্যাজ
   sku              String?
   categoryId       String?
@@ -154,6 +159,7 @@ model ProductColor {
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   name      String
+  nameEn    String?
   hex       String? // সোয়াচ রং (যেমন #ff0000)
   swatch    String? // সোয়াচ ছবি
   image     String? // কালার ক্লিক করলে বড় ডিসপ্লেতে যে ছবি
@@ -210,11 +216,16 @@ model Review {
 model Banner {
   id          String   @id @default(cuid())
   title       String?
+  titleEn     String?
   subtitle    String?
+  subtitleEn  String?
   image       String
   mobileImage String?
+  imageEn       String? // ইংরেজি সাইটের ব্যানার ছবি (ছবিতে বাংলা লেখা থাকলে)
+  mobileImageEn String?
   link        String?
   buttonText  String?
+  buttonTextEn String?
   // "hero" = বড় স্লাইডার, "card" = পাশাপাশি স্ক্রল করা ছোট কার্ড
   placement   String   @default("hero")
   // false = ছবিতেই লেখা ডিজাইন করা, শিরোনাম শুধু alt হিসেবে (উপরে লেখা বসবে না)
@@ -484,7 +495,9 @@ model Page {
   id             String   @id @default(cuid())
   slug           String   @unique
   title          String
+  titleEn        String?
   content        String // HTML
+  contentEn      String? // ইংরেজি লেখা (HTML) — খালি থাকলে বাংলাটাই দেখায়
   showInFooter   Boolean  @default(true)
   seoDescription String?
   updatedAt      DateTime @updatedAt

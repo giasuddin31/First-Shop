@@ -34,7 +34,7 @@ export function BannerCards({ cards }: { cards: Card[] }) {
 type Cat = { id: string; name: string; slug: string; icon: string | null; image: string | null };
 
 /** গোল কোনার ক্যাটাগরি টাইলের সারি — আইকন বা ছবি, নিচে নাম */
-export function CategoryTiles({ cats, title = "ক্যাটাগরি" }: { cats: Cat[]; title?: string }) {
+export function CategoryTiles({ cats, title }: { cats: Cat[]; title: string }) {
   if (!cats.length) return null;
   return (
     <section>

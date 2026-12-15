@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { getLang } from "@/lib/i18n/server";
 
 // Hind Siliguri ফন্ট প্রজেক্টের ভেতরেই রাখা (src/app/fonts) — বিল্ডের সময় Google-এ যেতে হয় না
 const bn = localFont({
@@ -28,9 +29,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bn" className={`${latin.variable} ${bn.variable}`}>
+    <html lang={await getLang()} className={`${latin.variable} ${bn.variable}`}>
       <body>{children}</body>
     </html>
   );

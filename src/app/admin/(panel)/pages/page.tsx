@@ -25,12 +25,14 @@ export default async function Pages({ searchParams }: { searchParams: Promise<Re
       </div>
       <SettingsForm settingKey="footer" back="/admin/pages" values={footer} title="ফুটার ও সোশ্যাল মিডিয়া লিংক" description="লিংক খালি রাখলে সেই আইকন দেখাবে না।" fields={[
         { name: "about", label: "ফুটারের ছোট পরিচিতি", type: "textarea", rows: 2 },
+        { name: "aboutEn", label: "ফুটারের ছোট পরিচিতি (English)", type: "textarea", rows: 2 },
         { name: "facebook", label: "Facebook পেজ লিংক", type: "url", placeholder: "https://facebook.com/..." },
         { name: "instagram", label: "Instagram লিংক", type: "url" },
         { name: "youtube", label: "YouTube লিংক", type: "url" },
         { name: "tiktok", label: "TikTok লিংক", type: "url" },
         { name: "whatsapp", label: "WhatsApp নম্বর", placeholder: "01XXXXXXXXX" },
         { name: "copyright", label: "কপিরাইট লেখা" },
+        { name: "copyrightEn", label: "কপিরাইট লেখা (English)" },
       ]} />
     </div>
   );

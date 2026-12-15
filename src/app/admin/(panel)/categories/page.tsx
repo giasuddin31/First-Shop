@@ -39,6 +39,7 @@ export default async function Categories({ searchParams }: { searchParams: Promi
         <form action={saveCategory} className="card h-fit space-y-3 p-4">
           <h2 className="font-semibold">নতুন ক্যাটাগরি</h2>
           <input name="name" required placeholder="ক্যাটাগরির নাম" className="input" />
+          <input name="nameEn" placeholder="নাম (English, ঐচ্ছিক)" className="input" />
           <select name="parentId" className="input" defaultValue="">
             <option value="">মূল ক্যাটাগরি</option>
             {roots.map((r) => <option key={r.id} value={r.id}>সাব-ক্যাটাগরি: {r.name}-এর নিচে</option>)}

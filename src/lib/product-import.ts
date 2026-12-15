@@ -21,6 +21,9 @@ export const IMPORT_COLUMNS = [
   { key: "sizes", label: "সাইজ", aliases: ["sizes", "size"], hint: "কমা দিয়ে আলাদা: M, L, XL" },
   { key: "short", label: "ছোট বিবরণ", aliases: ["short description", "description", "বিবরণ"], hint: "কার্ডে নামের নিচে এক লাইনে" },
   { key: "image", label: "ছবির লিংক", aliases: ["image", "image url", "ছবি"], hint: "ছবির লিংক (ঐচ্ছিক) — একাধিক হলে | দিয়ে আলাদা। লিংক থেকে ছবি নামিয়ে নিজের সাইটে রাখা হয়। কালারের সংখ্যার সমান ছবি দিলে ক্রম অনুযায়ী প্রতিটা কালারের ছবি হয়" },
+  { key: "nameEn", label: "নাম (English)", aliases: ["name (english)", "english name", "name en", "ইংরেজি নাম"], hint: "সাইট ইংরেজিতে দেখলে এই নাম (ঐচ্ছিক — খালি হলে বাংলাটাই)" },
+  { key: "unitEn", label: "ইউনিট (English)", aliases: ["unit (english)", "unit en"], hint: "ঐচ্ছিক — খালি হলে ৫ লিটার → 5 L নিজে থেকে" },
+  { key: "shortEn", label: "ছোট বিবরণ (English)", aliases: ["short description (english)", "description (english)", "description en"], hint: "ঐচ্ছিক" },
   { key: "active", label: "চালু", aliases: ["active", "status", "অবস্থা"], hint: "হ্যাঁ / না (খালি = হ্যাঁ)" },
 ] as const;
 
@@ -29,6 +32,7 @@ export type ImportRow = {
   row: number; name: string; price: number; mrp: number | null; cost: number | null; unit: string | null;
   category: string | null; subcategory: string | null; stock: number | null; points: number | null; sku: string | null;
   colors: string[]; sizes: string[]; short: string | null; images: string[]; active: boolean;
+  nameEn?: string | null; unitEn?: string | null; shortEn?: string | null;
 };
 export type ImportResult = {
   created: number; updated: number; categoriesCreated: number; errors: { row: number; message: string }[]; total: number;
@@ -101,6 +105,9 @@ export function parseRows(rows: unknown[][]): { items: ImportRow[]; errors: { ro
       sizes: list(get("sizes")),
       short: text(get("short"), 300),
       images: splitImageUrls(get("image")),
+      nameEn: text(get("nameEn"), 200),
+      unitEn: text(get("unitEn"), 40),
+      shortEn: text(get("shortEn"), 300),
       active: !["না", "no", "0", "false", "off", "বন্ধ", "inactive"].includes(act),
     });
   }
@@ -170,6 +177,9 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
           ...(it.cost != null ? { costPrice: it.cost } : {}),
           ...(it.points != null ? { points: it.points } : {}),
           ...(it.short ? { shortDescription: it.short } : {}),
+          ...(it.nameEn ? { nameEn: it.nameEn } : {}),
+          ...(it.unitEn ? { unitEn: it.unitEn } : {}),
+          ...(it.shortEn ? { shortDescriptionEn: it.shortEn } : {}),
           ...(it.sku ? { sku: it.sku } : {}),
           ...(it.category ? { categoryId } : {}),
         };

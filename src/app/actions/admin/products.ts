@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/format";
 import { moveStock, setStock } from "@/lib/stock";
 
-const colorS = z.object({ id: z.string().optional(), name: z.string().min(1).max(60), hex: z.string().max(20).nullish(), swatch: z.string().max(300).nullish(), image: z.string().max(300).nullish() });
+const colorS = z.object({ id: z.string().optional(), name: z.string().min(1).max(60), nameEn: z.string().max(60).nullish(), hex: z.string().max(20).nullish(), swatch: z.string().max(300).nullish(), image: z.string().max(300).nullish() });
 const sizeS = z.object({ id: z.string().optional(), name: z.string().min(1).max(30), priceDiff: z.number().int() });
 const upsellS = z.object({ upsellId: z.string(), offerType: z.enum(["NONE", "FREE_DELIVERY", "PERCENT", "FIXED", "BUY2GET1"]), offerValue: z.number().int().min(0) });
 
@@ -48,6 +48,10 @@ export async function saveProduct(form: FormData) {
 
   const data = {
     name, slug, price: price!,
+    nameEn: str("nameEn")?.slice(0, 200) ?? null,
+    unitEn: str("unitEn")?.slice(0, 40) ?? null,
+    shortDescriptionEn: str("shortDescriptionEn"),
+    descriptionEn: str("descriptionEn"),
     compareAtPrice: int("compareAtPrice"),
     sku: str("sku"),
     unit: str("unit")?.slice(0, 40) ?? null,
@@ -88,7 +92,7 @@ export async function saveProduct(form: FormData) {
 
     await tx.productColor.deleteMany({ where: { productId: p.id, id: { notIn: colors.map((c) => c.id).filter(Boolean) as string[] } } });
     for (const [i, c] of colors.entries()) {
-      const d = { name: c.name, hex: c.hex || null, swatch: c.swatch || null, image: c.image || null, sortOrder: i };
+      const d = { name: c.name, nameEn: c.nameEn?.trim() || null, hex: c.hex || null, swatch: c.swatch || null, image: c.image || null, sortOrder: i };
       if (c.id) await tx.productColor.updateMany({ where: { id: c.id, productId: p.id }, data: d });
       else await tx.productColor.create({ data: { ...d, productId: p.id } });
     }
@@ -125,7 +129,7 @@ export async function duplicateProduct(form: FormData) {
     data: {
       ...rest, stock: 0, name: `${src.name} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "product"), active: false,
       images: { create: images.map(({ url, alt, sortOrder }) => ({ url, alt, sortOrder })) },
-      colors: { create: colors.map(({ name, hex, swatch, image, sortOrder }) => ({ name, hex, swatch, image, sortOrder })) },
+      colors: { create: colors.map(({ name, nameEn, hex, swatch, image, sortOrder }) => ({ name, nameEn, hex, swatch, image, sortOrder })) },
       sizes: { create: sizes.map(({ name, priceDiff, sortOrder }) => ({ name, priceDiff, sortOrder })) },
     },
   });

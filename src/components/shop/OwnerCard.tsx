@@ -6,7 +6,7 @@ type Owner = { ownerPhoto: string; ownerName: string; ownerTitle: string; ownerM
 export default function OwnerCard({ o, className = "" }: { o: Owner; className?: string }) {
   if (!o.ownerName && !o.ownerPhoto) return null;
   return (
-    <section className={`overflow-hidden rounded-2xl border border-gray-200 bg-white ${className}`} aria-label={o.ownerTitle || "মালিক"}>
+    <section className={`overflow-hidden rounded-2xl border border-gray-200 bg-white ${className}`} aria-label={o.ownerTitle || o.ownerName}>
       <div className="grid items-center sm:grid-cols-[auto_1fr]">
         <div className="flex justify-center bg-gradient-to-b from-brand/10 to-brand/5 px-8 pt-8 sm:h-full sm:items-end sm:px-10 sm:pt-6">
           {o.ownerPhoto && (

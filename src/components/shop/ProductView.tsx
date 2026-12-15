@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingCart, Zap, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "./CartProvider";
 import { track } from "@/lib/track-client";
-import { bnNum, taka } from "@/lib/format";
+import { taka } from "@/lib/format";
+import { useT } from "./LangProvider";
 
 type Color = { id: string; name: string; hex?: string | null; swatch?: string | null; image: string | null };
 type Size = { id: string; name: string; priceDiff: number };
@@ -27,6 +28,7 @@ export type ProductViewData = {
 export default function ProductView({ product: p, children }: { product: ProductViewData; children?: React.ReactNode }) {
   const cart = useCart();
   const router = useRouter();
+  const t = useT();
   const [mainImg, setMainImg] = useState(p.images[0]?.url || p.colors[0]?.image || "");
   const [colorId, setColorId] = useState<string | null>(null);
   const [sizeId, setSizeId] = useState<string | null>(null);
@@ -52,13 +54,13 @@ export default function ProductView({ product: p, children }: { product: Product
   }
 
   function addAll(go: boolean) {
-    if (p.colors.length && !color) return setErr("অনুগ্রহ করে একটি কালার সিলেক্ট করুন");
-    if (p.sizes.length && !size) return setErr("অনুগ্রহ করে একটি সাইজ সিলেক্ট করুন");
+    if (p.colors.length && !color) return setErr(t("অনুগ্রহ করে একটি কালার সিলেক্ট করুন"));
+    if (p.sizes.length && !size) return setErr(t("অনুগ্রহ করে একটি সাইজ সিলেক্ট করুন"));
     for (const u of p.upsells) {
       const s = ups[u.id];
       if (!s?.on) continue;
-      if (u.colors.length && !s.colorId) return setErr(`"${u.name}" এর কালার সিলেক্ট করুন`);
-      if (u.sizes.length && !s.sizeId) return setErr(`"${u.name}" এর সাইজ সিলেক্ট করুন`);
+      if (u.colors.length && !s.colorId) return setErr(t("\"{name}\" এর কালার সিলেক্ট করুন", { name: u.name }));
+      if (u.sizes.length && !s.sizeId) return setErr(t("\"{name}\" এর সাইজ সিলেক্ট করুন", { name: u.name }));
     }
     setErr("");
     const items = [{ id: p.id, name: p.name, price: unit, quantity: qty }];
@@ -95,7 +97,7 @@ export default function ProductView({ product: p, children }: { product: Product
   const chosenUps = shownUps.filter((u) => ups[u.id]?.on);
   const bundleTotal = unit * qty + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
 
-  const waText = `আমি এই প্রোডাক্টটি অর্ডার করতে চাই: ${p.name}${color ? `, কালার: ${color.name}` : ""}${size ? `, সাইজ: ${size.name}` : ""}, পরিমাণ: ${qty}`;
+  const waText = `${t("আমি এই প্রোডাক্টটি অর্ডার করতে চাই")}: ${p.name}${color ? `, ${t("কালার")}: ${color.name}` : ""}${size ? `, ${t("সাইজ")}: ${size.name}` : ""}, ${t("পরিমাণ")}: ${qty}`;
 
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
@@ -105,7 +107,7 @@ export default function ProductView({ product: p, children }: { product: Product
           {thumbs.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1 md:max-h-[560px] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pb-0 md:pr-1">
               {thumbs.map((u, i) => (
-                <button key={u} onClick={() => setMainImg(u)} aria-label={`ছবি ${bnNum(i + 1)}`}
+                <button key={u} onClick={() => setMainImg(u)} aria-label={t("ছবি {n}", { n: i + 1 })}
                   className={`aspect-square w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white md:w-full ${u === mainImg ? "border-brand" : "border-gray-200 opacity-80 hover:opacity-100"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -120,12 +122,12 @@ export default function ProductView({ product: p, children }: { product: Product
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
             ) : <NoImage name={p.name} big />}
-            {off > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{bnNum(off)}% ছাড়</span>}
+            {off > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{t("{n}% ছাড়", { n: off })}</span>}
             {thumbs.length > 1 && (
               <>
-                <button onClick={() => step(-1)} aria-label="আগের ছবি" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronLeft size={22} /></button>
-                <button onClick={() => step(1)} aria-label="পরের ছবি" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronRight size={22} /></button>
-                <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white">{bnNum(imgIdx + 1)}/{bnNum(thumbs.length)}</span>
+                <button onClick={() => step(-1)} aria-label={t("আগের ছবি")} className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronLeft size={22} /></button>
+                <button onClick={() => step(1)} aria-label={t("পরের ছবি")} className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md hover:bg-white"><ChevronRight size={22} /></button>
+                <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-xs text-white">{t.n(imgIdx + 1)}/{t.n(thumbs.length)}</span>
               </>
             )}
           </div>
@@ -139,22 +141,22 @@ export default function ProductView({ product: p, children }: { product: Product
         <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-3xl font-bold text-brand">{taka(unit)}</span>
           {off > 0 && <span className="text-lg text-red-500 line-through decoration-1">{taka(p.compareAtPrice!)}</span>}
-          {off > 0 && <span className="text-sm font-semibold text-green-700">সাশ্রয় {taka(p.compareAtPrice! - p.price)}</span>}
+          {off > 0 && <span className="text-sm font-semibold text-green-700">{t("সাশ্রয়")} {taka(p.compareAtPrice! - p.price)}</span>}
         </div>
         {(p.unit || (p.points ?? 0) > 0 || p.inStock) && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             {p.unit && <span className="rounded-full bg-gray-100 px-3 py-0.5 text-gray-700">{p.unit}</span>}
-            {(p.points ?? 0) > 0 && <span className="rounded-full bg-accent px-3 py-0.5 font-semibold text-white">+{bnNum(p.points!)} পয়েন্ট</span>}
-            {p.inStock && !p.lowStock && <span className="flex items-center gap-1 text-green-700"><Check size={15} /> স্টকে আছে</span>}
+            {(p.points ?? 0) > 0 && <span className="rounded-full bg-accent px-3 py-0.5 font-semibold text-white">{t("+{n} পয়েন্ট", { n: p.points! })}</span>}
+            {p.inStock && !p.lowStock && <span className="flex items-center gap-1 text-green-700"><Check size={15} /> {t("স্টকে আছে")}</span>}
           </div>
         )}
         {p.shortDescription && <p className="mt-3 text-gray-700">{p.shortDescription}</p>}
-        {!p.inStock && <p className="mt-3 font-semibold text-red-600">দুঃখিত, প্রোডাক্টটি এখন স্টকে নেই</p>}
-        {p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">মাত্র {bnNum(p.lowStock)}টি বাকি আছে!</p>}
+        {!p.inStock && <p className="mt-3 font-semibold text-red-600">{t("দুঃখিত, প্রোডাক্টটি এখন স্টকে নেই")}</p>}
+        {p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">{t("মাত্র {n}টি বাকি আছে!", { n: p.lowStock })}</p>}
 
         {p.colors.length > 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-sm"><span className="font-semibold">কালার</span> · <span className="text-gray-600">{color?.name || "একটা বাছাই করুন"}</span></div>
+            <div className="mb-2 text-sm"><span className="font-semibold">{t("কালার")}</span> · <span className="text-gray-600">{color?.name || t("একটা বাছাই করুন")}</span></div>
             <div className="flex flex-wrap gap-2.5">
               {p.colors.map((c) => (
                 <button key={c.id} onClick={() => pickColor(c)} title={c.name} aria-label={c.name} aria-pressed={c.id === colorId}
@@ -173,7 +175,7 @@ export default function ProductView({ product: p, children }: { product: Product
 
         {p.sizes.length > 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-sm"><span className="font-semibold">সাইজ</span> · <span className="text-gray-600">{size?.name || "একটা বাছাই করুন"}</span></div>
+            <div className="mb-2 text-sm"><span className="font-semibold">{t("সাইজ")}</span> · <span className="text-gray-600">{size?.name || t("একটা বাছাই করুন")}</span></div>
             <div className="flex flex-wrap gap-2">
               {p.sizes.map((s) => (
                 <button key={s.id} onClick={() => { setSizeId(s.id); setErr(""); }} className={`min-w-12 rounded-full border-2 px-4 py-1.5 text-sm font-medium ${s.id === sizeId ? "border-brand bg-brand text-white" : "border-gray-200 hover:border-gray-400"}`}>
@@ -185,17 +187,17 @@ export default function ProductView({ product: p, children }: { product: Product
         )}
 
         <div className="mt-5 flex items-center gap-3">
-          <span className="text-sm font-semibold">পরিমাণ</span>
+          <span className="text-sm font-semibold">{t("পরিমাণ")}</span>
           <div className="flex items-center rounded-full border border-gray-300 bg-white">
-            <button onClick={() => setQty(Math.max(1, qty - 1))} className="p-2.5" aria-label="কম"><Minus size={16} /></button>
-            <span className="w-8 text-center font-semibold">{bnNum(qty)}</span>
-            <button onClick={() => setQty(Math.min(50, qty + 1))} className="p-2.5" aria-label="বেশি"><Plus size={16} /></button>
+            <button onClick={() => setQty(Math.max(1, qty - 1))} className="p-2.5" aria-label={t("কম")}><Minus size={16} /></button>
+            <span className="w-8 text-center font-semibold">{t.n(qty)}</span>
+            <button onClick={() => setQty(Math.min(50, qty + 1))} className="p-2.5" aria-label={t("বেশি")}><Plus size={16} /></button>
           </div>
         </div>
 
         {shownUps.length > 0 && (
           <div className="mt-6">
-            <div className="mb-2 font-semibold">একসাথে কিনুন, বিশেষ অফারে 🎁</div>
+            <div className="mb-2 font-semibold">{t("একসাথে কিনুন, বিশেষ অফারে")} 🎁</div>
             <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
               {shownUps.map((u) => {
                 const s = ups[u.id] || { on: false, colorId: null, sizeId: null };
@@ -229,14 +231,14 @@ export default function ProductView({ product: p, children }: { product: Product
                     <div key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="min-w-0 flex-1 truncate text-gray-600">{u.name}:</span>
                       {u.colors.length > 0 && (
-                        <select className="input w-auto py-1 text-sm" value={s.colorId || ""} onChange={(e) => set({ colorId: e.target.value || null })} aria-label={`${u.name} কালার`}>
-                          <option value="">কালার</option>
+                        <select className="input w-auto py-1 text-sm" value={s.colorId || ""} onChange={(e) => set({ colorId: e.target.value || null })} aria-label={`${u.name} — ${t("কালার")}`}>
+                          <option value="">{t("কালার")}</option>
                           {u.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                       )}
                       {u.sizes.length > 0 && (
-                        <select className="input w-auto py-1 text-sm" value={s.sizeId || ""} onChange={(e) => set({ sizeId: e.target.value || null })} aria-label={`${u.name} সাইজ`}>
-                          <option value="">সাইজ</option>
+                        <select className="input w-auto py-1 text-sm" value={s.sizeId || ""} onChange={(e) => set({ sizeId: e.target.value || null })} aria-label={`${u.name} — ${t("সাইজ")}`}>
+                          <option value="">{t("সাইজ")}</option>
                           {u.sizes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                         </select>
                       )}
@@ -248,8 +250,8 @@ export default function ProductView({ product: p, children }: { product: Product
             {chosenUps.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand/5 p-3 text-sm">
                 <span>
-                  <b>বান্ডেল:</b> এই প্রোডাক্ট + আরও {bnNum(chosenUps.length)}টি
-                  <span className="block text-xs text-gray-600">অফারের ছাড় চেকআউটে নিজে থেকে বসবে</span>
+                  <b>{t("বান্ডেল")}:</b> {t("এই প্রোডাক্ট + আরও {n}টি", { n: chosenUps.length })}
+                  <span className="block text-xs text-gray-600">{t("অফারের ছাড় চেকআউটে নিজে থেকে বসবে")}</span>
                 </span>
                 <span className="text-lg font-bold text-brand">{taka(bundleTotal)}</span>
               </div>
@@ -261,7 +263,7 @@ export default function ProductView({ product: p, children }: { product: Product
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-primary rounded-full py-3.5 text-base">
-            {added ? <><Check size={18} /> কার্টে যোগ হয়েছে</> : <><ShoppingCart size={18} /> Add to Cart</>}
+            {added ? <><Check size={18} /> {t("কার্টে যোগ হয়েছে")}</> : <><ShoppingCart size={18} /> Add to Cart</>}
           </button>
           <button onClick={() => addAll(true)} disabled={!p.inStock} className="flex items-center justify-center gap-2 rounded-full border-2 border-accent bg-white py-3 text-base font-semibold text-accent transition hover:bg-accent hover:text-white disabled:opacity-50">
             <Zap size={18} /> Order Now
@@ -270,7 +272,7 @@ export default function ProductView({ product: p, children }: { product: Product
         {p.whatsapp && (
           <a href={`https://wa.me/${p.whatsapp.replace(/\D/g, "").replace(/^0/, "880")}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer"
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] py-3 font-semibold text-white">
-            WhatsApp-এ অর্ডার / প্রশ্ন করুন
+            {t("WhatsApp-এ অর্ডার / প্রশ্ন করুন")}
           </a>
         )}
         {children}

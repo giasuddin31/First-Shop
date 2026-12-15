@@ -6,11 +6,12 @@ import { SubmitButton } from "./ui";
 import { MultiImages, SingleMedia } from "./MediaInput";
 import RichText from "./RichText";
 
-type Color = { id?: string; name: string; hex?: string | null; swatch?: string | null; image?: string | null };
+type Color = { id?: string; name: string; nameEn?: string | null; hex?: string | null; swatch?: string | null; image?: string | null };
 type Size = { id?: string; name: string; priceDiff: number };
 type Upsell = { upsellId: string; offerType: string; offerValue: number };
 type P = {
   id: string; name: string; slug: string; price: number; compareAtPrice: number | null; sku: string | null;
+  nameEn?: string | null; unitEn?: string | null; shortDescriptionEn?: string | null; descriptionEn?: string | null;
   shortDescription: string | null; description: string | null; categoryId: string | null; unit?: string | null; points?: number;
   active: boolean; featured: boolean; trackStock: boolean; stock: number; allowBackorder: boolean; costPrice?: number | null; lowStockAlert?: number | null;
   videoUrl: string | null; whatsappButton: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null;
@@ -89,6 +90,15 @@ export default function ProductForm({ product: p, categories, allProducts }: {
         <RichText name="description" defaultValue={p?.description} />
       </Section>
 
+      <Section title="ইংরেজি (English) — সাইট ইংরেজিতে দেখলে" hint="কাস্টমার হেডারে EN চাপলে এগুলো দেখাবে। খালি রাখলে বাংলাটাই দেখাবে (ইউনিট নিজে থেকে বদলায়, যেমন ৫ লিটার → 5 L)।">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className="label">প্রোডাক্টের নাম (English)</label><input name="nameEn" maxLength={200} defaultValue={p?.nameEn || ""} className="input" placeholder="যেমন: Mustard Oil" /></div>
+          <div><label className="label">ইউনিট (English)</label><input name="unitEn" maxLength={40} defaultValue={p?.unitEn || ""} className="input" placeholder="যেমন: 5 L, 1 kg" /></div>
+          <div className="sm:col-span-2"><label className="label">ছোট বর্ণনা (English)</label><textarea name="shortDescriptionEn" rows={2} defaultValue={p?.shortDescriptionEn || ""} className="input" /></div>
+          <div className="sm:col-span-2"><label className="label">বিস্তারিত বর্ণনা (English)</label><RichText name="descriptionEn" defaultValue={p?.descriptionEn} /></div>
+        </div>
+      </Section>
+
       <Section title="ডিটেইলস ভিডিও" hint="YouTube/Facebook ভিডিওর লিংক পেস্ট করুন, অথবা MP4 আপলোড করুন">
         <VideoField defaultValue={p?.videoUrl || ""} />
       </Section>
@@ -97,7 +107,10 @@ export default function ProductForm({ product: p, categories, allProducts }: {
         <div className="space-y-3">
           {colors.map((c, i) => (
             <div key={c.id || i} className="grid items-end gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-              <div><label className="label">কালারের নাম</label><input value={c.name} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="input" placeholder="যেমন: লাল" /></div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div><label className="label">কালারের নাম</label><input value={c.name} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="input" placeholder="যেমন: লাল" /></div>
+                <div><label className="label">English</label><input value={c.nameEn || ""} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, nameEn: e.target.value } : x)))} className="input" placeholder="যেমন: Red" /></div>
+              </div>
               <div><label className="label">রং</label><input type="color" value={c.hex || "#cccccc"} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, hex: e.target.value } : x)))} className="h-10 w-14 rounded border" /></div>
               <SingleMedia label="সোয়াচ ছবি" defaultValue={c.swatch} onChange={(v) => setColors((cs) => cs.map((x, k) => (k === i ? { ...x, swatch: v } : x)))} />
               <SingleMedia label="বড় ছবি" defaultValue={c.image} onChange={(v) => setColors((cs) => cs.map((x, k) => (k === i ? { ...x, image: v } : x)))} />

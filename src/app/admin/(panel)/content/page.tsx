@@ -12,7 +12,7 @@ import { saveBanner, addStarterBannersAction, deleteBanner, reorderBanners, save
 
 export const metadata = { title: "হোমপেজ কনটেন্ট" };
 
-type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean; placement?: string; overlay?: boolean };
+type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; titleEn?: string | null; imageEn?: string | null; mobileImageEn?: string | null; subtitleEn?: string | null; buttonTextEn?: string | null; active?: boolean; placement?: string; overlay?: boolean };
 function BannerForm({ b }: { b?: B }) {
   return (
     <form action={saveBanner} className="grid gap-3 sm:grid-cols-2">
@@ -27,6 +27,17 @@ function BannerForm({ b }: { b?: B }) {
       <input name="title" defaultValue={b?.title || ""} placeholder="শিরোনাম (ঐচ্ছিক)" className="input" />
       <input name="subtitle" defaultValue={b?.subtitle || ""} placeholder="ছোট লেখা (ঐচ্ছিক)" className="input" />
       <input name="buttonText" defaultValue={b?.buttonText || ""} placeholder="বাটনের লেখা (ঐচ্ছিক)" className="input" />
+      <details className="rounded-lg border border-gray-200 p-3 sm:col-span-2" open={!!(b?.titleEn || b?.subtitleEn || b?.buttonTextEn || b?.imageEn)}>
+        <summary className="cursor-pointer text-sm font-medium">ইংরেজি (English) — সাইট ইংরেজিতে দেখলে</summary>
+        <div className="mt-2 grid gap-2">
+          <input name="titleEn" defaultValue={b?.titleEn || ""} placeholder="Title (English)" className="input" />
+          <input name="subtitleEn" defaultValue={b?.subtitleEn || ""} placeholder="Subtitle (English)" className="input" />
+          <input name="buttonTextEn" defaultValue={b?.buttonTextEn || ""} placeholder="Button text (English)" className="input" />
+          <p className="text-xs text-gray-500">ছবিতেই বাংলা লেখা থাকলে ইংরেজি লেখার আলাদা ছবি দিতে পারেন (খালি রাখলে একই ছবি)।</p>
+          <SingleMedia name="imageEn" label="ছবি (English)" defaultValue={b?.imageEn} />
+          <SingleMedia name="mobileImageEn" label="মোবাইলের ছবি (English)" defaultValue={b?.mobileImageEn} />
+        </div>
+      </details>
       <input name="link" defaultValue={b?.link || ""} placeholder="লিংক, যেমন /product/... বা /lp/..." className="input" />
       <label className="flex items-center gap-2 text-sm" title="ছবিতেই লেখা ডিজাইন করা থাকলে টিক তুলে দিন — তখন শিরোনাম শুধু গুগল/স্ক্রিন রিডারের জন্য থাকে"><input type="checkbox" name="overlay" defaultChecked={b?.overlay ?? true} /> শিরোনাম/বাটন ছবির উপর দেখাও</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={b?.active ?? true} /> চালু</label>
@@ -77,9 +88,17 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         {[["categorySidebar", "বাম পাশে ক্যাটাগরি সাইডবার"], ["showCategories", "ক্যাটাগরি সেকশন"], ["showFeatured", "প্রোডাক্ট গ্রিড"], ["showTrust", "কেন আমরা / ট্রাস্ট সেকশন"], ["showReviews", "রিভিউ সেকশন"]].map(([k, l]) => (
           <label key={k} className="flex items-center gap-2 text-sm"><input type="hidden" name={`_has_${k}`} value="1" /><input type="checkbox" name={k} defaultChecked={home[k as keyof typeof home] as boolean} /> {l} দেখাও</label>
         ))}
-        <div><label className="label">প্রোডাক্ট গ্রিডের শিরোনাম</label><input name="featuredTitle" defaultValue={home.featuredTitle} className="input" /></div>
-        <div><label className="label">ট্রাস্ট সেকশনের শিরোনাম</label><input name="trustTitle" defaultValue={home.trustTitle} className="input" /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="label">প্রোডাক্ট গ্রিডের শিরোনাম</label><input name="featuredTitle" defaultValue={home.featuredTitle} className="input" /></div>
+          <div><label className="label">English</label><input name="featuredTitleEn" defaultValue={home.featuredTitleEn} className="input" /></div>
+          <div><label className="label">ট্রাস্ট সেকশনের শিরোনাম</label><input name="trustTitle" defaultValue={home.trustTitle} className="input" /></div>
+          <div><label className="label">English</label><input name="trustTitleEn" defaultValue={home.trustTitleEn} className="input" /></div>
+        </div>
         <div><label className="label">ট্রাস্ট পয়েন্টগুলো</label><TrustItems name="trustItems" defaultValue={home.trustItems} /></div>
+        <details className="rounded-lg border border-gray-200 p-3">
+          <summary className="cursor-pointer text-sm font-medium">ট্রাস্ট পয়েন্টগুলো (English) — সাইট ইংরেজিতে দেখলে</summary>
+          <div className="mt-2"><TrustItems name="trustItemsEn" defaultValue={home.trustItemsEn} /></div>
+        </details>
         <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
           <legend className="px-1 font-semibold">মালিক / CEO-র ছবি ও নাম</legend>
           <label className="flex items-center gap-2 text-sm"><input type="hidden" name="_has_showOwner" value="1" /><input type="checkbox" name="showOwner" defaultChecked={home.showOwner} /> হোমপেজ ও &quot;আমাদের সম্পর্কে&quot; পেজে দেখাও</label>
@@ -93,8 +112,10 @@ export default async function Content({ searchParams }: { searchParams: Promise<
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label">নাম</label><input name="ownerName" defaultValue={home.ownerName} maxLength={80} className="input" /></div>
             <div><label className="label">পদবি</label><input name="ownerTitle" defaultValue={home.ownerTitle} maxLength={80} className="input" /></div>
+            <div className="sm:col-start-2"><label className="label">পদবি (English)</label><input name="ownerTitleEn" defaultValue={home.ownerTitleEn} maxLength={80} className="input" /></div>
           </div>
           <div><label className="label">ছোট বার্তা (খালি রাখলে দেখাবে না)</label><textarea name="ownerMessage" defaultValue={home.ownerMessage} rows={3} maxLength={400} className="input" /></div>
+          <div><label className="label">ছোট বার্তা (English)</label><textarea name="ownerMessageEn" defaultValue={home.ownerMessageEn} rows={3} maxLength={400} className="input" /></div>
         </fieldset>
         <SubmitButton>সেভ করুন</SubmitButton>
       </form>

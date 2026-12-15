@@ -22,7 +22,7 @@ export async function saveCategory(form: FormData) {
   }
   const icon = s("icon");
   const data = {
-    name: name!, slug: await uniqueSlug(s("slug") || name!, "category", id),
+    name: name!, nameEn: s("nameEn"), slug: await uniqueSlug(s("slug") || name!, "category", id),
     description: s("description"), image: s("image"), active: form.get("active") === "on",
     parentId, icon: icon && CATEGORY_ICONS[icon] ? icon : null,
     seoTitle: s("seoTitle"), seoDescription: s("seoDescription"),

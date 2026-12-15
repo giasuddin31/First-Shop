@@ -8,11 +8,15 @@ import Tracking from "@/components/shop/Tracking";
 import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
 import { SocialIcon, waLink, type SocialName } from "@/components/shop/SocialIcon";
 import { Banknote, Phone, MapPin } from "lucide-react";
+import { getLang } from "@/lib/i18n/server";
+import { localize, makeT } from "@/lib/i18n";
+import { LangProvider, LangSwitch } from "@/components/shop/LangProvider";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
-  const { general } = await getSettings("general");
+  const lang = await getLang();
+  const { general } = localize(lang, await getSettings("general"));
   return {
     title: { default: `${general.siteName} — ${general.tagline}`, template: `%s | ${general.siteName}` },
     description: general.tagline,
@@ -21,22 +25,25 @@ export async function generateMetadata() {
 }
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [{ general, footer }, cats, pages, tree, me] = await Promise.all([
+  const lang = await getLang();
+  const t = makeT(lang);
+  const [{ general, footer }, cats, pages, tree, me] = localize(lang, await Promise.all([
     getSettings("general", "footer"),
     navCategories(),
-    db.page.findMany({ where: { showInFooter: true }, select: { slug: true, title: true }, orderBy: { title: "asc" } }),
+    db.page.findMany({ where: { showInFooter: true }, select: { slug: true, title: true, titleEn: true }, orderBy: { title: "asc" } }),
     categoryTree(),
     currentCustomer(),
-  ]);
+  ]));
   const nav = [
-    { href: "/", label: "হোম" },
-    { href: "/shop", label: "সব প্রোডাক্ট" },
+    { href: "/", label: t("হোম") },
+    { href: "/shop", label: t("সব প্রোডাক্ট") },
     ...cats.slice(0, 4).map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
-    { href: "/about", label: "আমাদের সম্পর্কে" },
+    { href: "/about", label: t("আমাদের সম্পর্কে") },
   ];
   const socials = (["facebook", "instagram", "youtube", "tiktok"] as SocialName[]).filter((s) => footer[s]);
 
   return (
+    <LangProvider lang={lang}>
     <CartProvider>
       <div style={{ ["--brand" as string]: general.primaryColor, ["--accent" as string]: general.accentColor, background: general.backgroundColor || "#ffffff" }} className="flex min-h-screen flex-col">
         <Tracking />
@@ -59,7 +66,8 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
                 <Link key={n.href} href={n.href} className="hover:text-brand">{n.label}</Link>
               ))}
             </nav>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              <LangSwitch />
               <HeaderAccount avatar={me?.avatar} name={me?.name} />
               <HeaderCart />
               <Link href={general.headerButtonLink || "/shop"} className="btn-accent hidden text-sm sm:inline-flex">
@@ -83,7 +91,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
               {footer.about && <p className="mt-3 text-sm leading-relaxed text-gray-600">{footer.about}</p>}
               {general.phone && (
                 <div className="mt-4">
-                  <div className="text-xs text-gray-500">প্রশ্ন আছে? কল করুন</div>
+                  <div className="text-xs text-gray-500">{t("প্রশ্ন আছে? কল করুন")}</div>
                   <a href={`tel:${general.phone}`} className="text-lg font-bold text-gray-900">{general.phone}</a>
                 </div>
               )}
@@ -100,19 +108,19 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
                 )}
               </div>
             </div>
-            <FooterCol title="কোম্পানি">
-              <li><Link href="/about" className="hover:text-brand">আমাদের সম্পর্কে</Link></li>
-              <li><Link href="/about#contact" className="hover:text-brand">যোগাযোগ</Link></li>
-              <li><Link href="/shop" className="hover:text-brand">সব প্রোডাক্ট</Link></li>
+            <FooterCol title={t("কোম্পানি")}>
+              <li><Link href="/about" className="hover:text-brand">{t("আমাদের সম্পর্কে")}</Link></li>
+              <li><Link href="/about#contact" className="hover:text-brand">{t("যোগাযোগ")}</Link></li>
+              <li><Link href="/shop" className="hover:text-brand">{t("সব প্রোডাক্ট")}</Link></li>
               {cats.slice(0, 3).map((c) => <li key={c.slug}><Link href={`/category/${c.slug}`} className="hover:text-brand">{c.name}</Link></li>)}
             </FooterCol>
-            <FooterCol title="আমার অ্যাকাউন্ট">
-              <li><Link href="/account/login" className="hover:text-brand">লগইন</Link></li>
-              <li><Link href="/account" className="hover:text-brand">আমার অর্ডার</Link></li>
-              <li><Link href="/account" className="hover:text-brand">পয়েন্ট ও গিফট</Link></li>
-              <li><Link href="/cart" className="hover:text-brand">কার্ট</Link></li>
+            <FooterCol title={t("আমার অ্যাকাউন্ট")}>
+              <li><Link href="/account/login" className="hover:text-brand">{t("লগইন")}</Link></li>
+              <li><Link href="/account" className="hover:text-brand">{t("আমার অর্ডার")}</Link></li>
+              <li><Link href="/account" className="hover:text-brand">{t("পয়েন্ট ও গিফট")}</Link></li>
+              <li><Link href="/cart" className="hover:text-brand">{t("কার্ট")}</Link></li>
             </FooterCol>
-            <FooterCol title="কাস্টমার সার্ভিস" className="col-span-2 sm:col-span-1">
+            <FooterCol title={t("কাস্টমার সার্ভিস")} className="col-span-2 sm:col-span-1">
               {pages.filter((p) => p.slug !== "about").map((p) => (
                 <li key={p.slug}><Link href={`/${p.slug}`} className="hover:text-brand">{p.title}</Link></li>
               ))}
@@ -124,7 +132,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-gray-500 sm:flex-row">
               <span>{footer.copyright}</span>
               <span className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-semibold text-brand ring-1 ring-gray-200">
-                <Banknote size={16} /> ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন
+                <Banknote size={16} /> {t("ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন")}
               </span>
             </div>
           </div>
@@ -138,6 +146,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         )}
       </div>
     </CartProvider>
+    </LangProvider>
   );
 }
 

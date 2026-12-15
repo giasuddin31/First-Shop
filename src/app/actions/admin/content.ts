@@ -12,7 +12,7 @@ export async function savePage(form: FormData) {
   await requireAdmin("content.edit");
   const id = s(form, "id");
   const title = s(form, "title") || "পেজ";
-  const data = { title, content: String(form.get("content") || ""), showInFooter: form.get("showInFooter") === "on", seoDescription: s(form, "seoDescription") };
+  const data = { title, titleEn: s(form, "titleEn"), imageEn: s(form, "imageEn"), mobileImageEn: s(form, "mobileImageEn"), content: String(form.get("content") || ""), contentEn: String(form.get("contentEn") || "").trim() || null, showInFooter: form.get("showInFooter") === "on", seoDescription: s(form, "seoDescription") };
   let slug: string;
   if (id) slug = (await db.page.update({ where: { id }, data })).slug;
   else {
@@ -37,7 +37,7 @@ export async function saveBanner(form: FormData) {
   const id = s(form, "id");
   const image = s(form, "image");
   if (!image) redirect("/admin/content?error=" + encodeURIComponent("ব্যানারের ছবি দিন"));
-  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), placement: s(form, "placement") === "card" ? "card" : "hero", overlay: form.get("overlay") === "on", active: form.get("active") === "on" };
+  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), titleEn: s(form, "titleEn"), imageEn: s(form, "imageEn"), mobileImageEn: s(form, "mobileImageEn"), subtitleEn: s(form, "subtitleEn"), buttonTextEn: s(form, "buttonTextEn"), placement: s(form, "placement") === "card" ? "card" : "hero", overlay: form.get("overlay") === "on", active: form.get("active") === "on" };
   if (id) await db.banner.update({ where: { id }, data });
   else await db.banner.create({ data: { ...data, sortOrder: await db.banner.count() } });
   revalidatePath("/");

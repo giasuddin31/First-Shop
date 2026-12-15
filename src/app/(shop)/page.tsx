@@ -8,11 +8,15 @@ import ProductCard from "@/components/shop/ProductCard";
 import HeroSlider from "@/components/shop/HeroSlider";
 import OwnerCard from "@/components/shop/OwnerCard";
 import { BadgeCheck, Truck, RotateCcw, Wallet, Star } from "lucide-react";
+import { getLang } from "@/lib/i18n/server";
+import { localize, makeT } from "@/lib/i18n";
 
 const TRUST_ICONS = [Wallet, Truck, RotateCcw, BadgeCheck];
 
 export default async function Home() {
-  const [home, banners, cats, products, reviews, tree] = await Promise.all([
+  const lang = await getLang();
+  const t = makeT(lang);
+  const [home, banners, cats, products, reviews, tree] = localize(lang, await Promise.all([
     getSetting("home"),
     db.banner.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     navCategories(),
@@ -24,9 +28,11 @@ export default async function Home() {
     }),
     db.review.findMany({ where: { active: true, showHome: true }, orderBy: { sortOrder: "asc" }, take: 9 }),
     categoryTree(),
-  ]);
-  const heroes = banners.filter((b) => b.placement !== "card");
-  const cards = banners.filter((b) => b.placement === "card");
+  ]));
+  // ইংরেজি ছবি দেওয়া আছে কিন্তু মোবাইলের ইংরেজি ছবি নেই — মোবাইলেও ইংরেজি ছবিটাই
+  const shown = banners.map((b) => (lang === "en" && b.imageEn && !b.mobileImageEn ? { ...b, mobileImage: null } : b));
+  const heroes = shown.filter((b) => b.placement !== "card");
+  const cards = shown.filter((b) => b.placement === "card");
   const side = home.categorySidebar && tree.length > 0;
   // সাইডবার থাকলে সেকশনগুলো ডান কলামে বসে, তাই নিজের max-width/padding লাগে না
   const box = side ? "" : "mx-auto max-w-7xl px-4";
@@ -39,9 +45,9 @@ export default async function Home() {
       ) : (
         <section className={`bg-gradient-to-br from-brand to-brand-dark text-white ${side ? "overflow-hidden rounded-xl" : ""}`}>
           <div className={side ? "px-6 py-14 sm:px-10 sm:py-20" : "mx-auto max-w-7xl px-4 py-16 sm:py-24"}>
-            <h1 className="max-w-2xl text-3xl font-bold sm:text-5xl">মানসম্মত পণ্য, ঘরে বসে ক্যাশ অন ডেলিভারি</h1>
-            <p className="mt-4 max-w-xl text-white/80">পছন্দের প্রোডাক্ট অর্ডার করুন — হাতে পেয়ে টাকা দিন।</p>
-            <Link href="/shop" className="mt-8 inline-flex rounded-lg bg-white px-6 py-3 font-semibold text-brand">এখনই কিনুন</Link>
+            <h1 className="max-w-2xl text-3xl font-bold sm:text-5xl">{t("মানসম্মত পণ্য, ঘরে বসে ক্যাশ অন ডেলিভারি")}</h1>
+            <p className="mt-4 max-w-xl text-white/80">{t("পছন্দের প্রোডাক্ট অর্ডার করুন — হাতে পেয়ে টাকা দিন।")}</p>
+            <Link href="/shop" className="mt-8 inline-flex rounded-lg bg-white px-6 py-3 font-semibold text-brand">{t("এখনই কিনুন")}</Link>
           </div>
         </section>
       )}
@@ -50,19 +56,19 @@ export default async function Home() {
       {home.showOwner && home.ownerPosition === "top" && <div className={`${box} pt-8`}><OwnerCard o={home} /></div>}
 
       {home.showCategories && cats.length > 0 && (
-        <div className={`${box} pt-8`}><CategoryTiles cats={cats} /></div>
+        <div className={`${box} pt-8`}><CategoryTiles cats={cats} title={t("ক্যাটাগরি")} /></div>
       )}
 
       {home.showFeatured && (
         <section className={`${box} pt-12`}>
           <div className="mb-6 flex items-end justify-between">
             <h2 className="text-2xl font-bold">{home.featuredTitle}</h2>
-            <Link href="/shop" className="text-sm font-medium text-brand">সব দেখুন →</Link>
+            <Link href="/shop" className="text-sm font-medium text-brand">{t("সব দেখুন →")}</Link>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {products.map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
-          {products.length === 0 && <p className="text-gray-500">এখনো কোনো প্রোডাক্ট যোগ করা হয়নি।</p>}
+          {products.length === 0 && <p className="text-gray-500">{t("এখনো কোনো প্রোডাক্ট যোগ করা হয়নি।")}</p>}
         </section>
       )}
 
@@ -86,7 +92,7 @@ export default async function Home() {
 
       {home.showReviews && reviews.length > 0 && (
         <section className={`${box} pt-16`}>
-          <h2 className="mb-6 text-center text-2xl font-bold">কাস্টমারদের মতামত</h2>
+          <h2 className="mb-6 text-center text-2xl font-bold">{t("কাস্টমারদের মতামত")}</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {reviews.map((r) => (
               <div key={r.id} className="card p-5">

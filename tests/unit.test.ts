@@ -63,3 +63,68 @@ test("ছবির লিংক ভাগ করা ও প্রাইভেট
   for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.0.5", "172.20.1.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1"]) assert.equal(isPrivateAddress(ip), true, ip);
   for (const ip of ["8.8.8.8", "104.21.3.4", "2606:4700::1"]) assert.equal(isPrivateAddress(ip), false, ip);
 });
+
+test("দুই ভাষা: অনুবাদ, সংখ্যা, ইউনিট আর জায়গার নাম", async () => {
+  const { makeT, translate, autoUnitEn, placeName, pick } = await import("../src/lib/i18n");
+  const bn = makeT("bn");
+  const en = makeT("en");
+  assert.equal(bn("কার্ট"), "কার্ট");
+  assert.equal(en("কার্ট"), "Cart");
+  assert.equal(bn("মাত্র {n}টি বাকি আছে!", { n: 3 }), "মাত্র ৩টি বাকি আছে!");
+  assert.equal(en("মাত্র {n}টি বাকি আছে!", { n: 3 }), "Only 3 left!");
+  assert.equal(en("অজানা লেখা"), "অজানা লেখা"); // অনুবাদ না থাকলে বাংলাটাই
+  assert.equal(translate("en", "অর্ডার #42 ডেলিভারি"), "Order #42 delivered"); // সংখ্যাসহ সার্ভারের বার্তা
+  assert.equal(bn.n(125), "১২৫");
+  assert.equal(en.n(125), "125");
+  assert.equal(autoUnitEn("৫ লিটার"), "5 L");
+  assert.equal(autoUnitEn("৫০০ গ্রাম"), "500 g");
+  assert.equal(autoUnitEn("১টি"), "1 pc");
+  assert.equal(autoUnitEn("১ পিস"), "1 pc");
+  assert.equal(autoUnitEn("৪০ পিস"), "40 pcs");
+  assert.equal(placeName("en", "সাভার (Savar)"), "Savar");
+  assert.equal(placeName("bn", "সাভার (Savar)"), "সাভার (Savar)");
+  assert.equal(pick("en", "চাল", null), "Rice");
+  assert.equal(pick("en", "চাল", "Premium Rice"), "Premium Rice");
+  // "ড়" দুইভাবে লেখা থাকলেও মেলে
+  assert.equal(pick("en", "ঢাকার বাইরে".normalize("NFD")), "Outside Dhaka");
+});
+
+test("localize: ইংরেজি ঘর থাকলে সেটা, না থাকলে অভিধান, শেষে বাংলা", async () => {
+  const { localize } = await import("../src/lib/i18n");
+  const p = {
+    name: "মিনিকেট চাল", nameEn: "Miniket Rice", unit: "৫ কেজি", unitEn: null, shortDescription: "ভালো চাল", shortDescriptionEn: "",
+    category: { name: "চাল", nameEn: null }, colors: [{ name: "কালো", nameEn: null }, { name: "অদ্ভুত রং", nameEn: null }],
+    createdAt: new Date(0),
+  };
+  const e = localize("en", p);
+  assert.equal(e.name, "Miniket Rice");
+  assert.equal(e.unit, "5 kg");
+  assert.equal(e.shortDescription, "ভালো চাল");
+  assert.equal(e.category.name, "Rice");
+  assert.deepEqual(e.colors.map((c) => c.name), ["Black", "অদ্ভুত রং"]);
+  assert.ok(e.createdAt instanceof Date);
+  assert.equal(localize("bn", p), p);
+  const s = localize("en", { trustItems: [{ title: "ক" }], trustItemsEn: [{ title: "A" }], tagline: "বাংলা", taglineEn: "English" });
+  assert.equal(s.trustItems[0].title, "A");
+  assert.equal(s.tagline, "English");
+  assert.equal(localize("en", { trustItems: [{ title: "ক" }], trustItemsEn: [] }).trustItems[0].title, "ক");
+});
+
+test("দোকানের প্রতিটা t(\"...\") লেখার ইংরেজি অনুবাদ আছে", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { lookupEn } = await import("../src/lib/i18n");
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
+    const p = join(d, f);
+    return statSync(p).isDirectory() ? (/generated|admin/.test(f) ? [] : walk(p)) : /\.tsx?$/.test(f) ? [p] : [];
+  });
+  const missing: string[] = [];
+  for (const file of walk("src")) {
+    const src = readFileSync(file, "utf8");
+    for (const m of src.matchAll(/(?:\b(?:t|tr)\(\s*|translate\(\s*\w+\s*,\s*)"((?:[^"\\]|\\.)*)"/g)) {
+      const key = JSON.parse(`"${m[1]}"`) as string;
+      if (/[ঀ-৿]/.test(key) && lookupEn(key) == null) missing.push(`${file}: ${key}`);
+    }
+  }
+  assert.deepEqual(missing, [], "এই লেখাগুলোর ইংরেজি src/lib/i18n/en.ts-এ দিন");
+});
