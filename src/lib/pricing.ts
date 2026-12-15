@@ -23,6 +23,7 @@ export type PricedLine = {
   lineTotal: number;
   isUpsell: boolean;
   offerNote: string | null;
+  points: number;
 };
 
 export type Quote = {
@@ -35,6 +36,8 @@ export type Quote = {
   coupon: { code: string; note: string } | null;
   couponError: string | null;
   errors: string[];
+  /** এই অর্ডারে কাস্টমার কত পয়েন্ট পাবে (ডেলিভারি হলে জমা হয়) */
+  points: number;
 };
 
 export const OFFER_LABEL: Record<string, string> = {
@@ -122,6 +125,7 @@ export async function quoteCart(
       lineTotal: unitPrice * l.quantity - discount,
       isUpsell,
       offerNote,
+      points: Math.max(0, p.points) * l.quantity,
     });
   }
 
@@ -172,5 +176,5 @@ export async function quoteCart(
 
   if (freeDelivery) deliveryCharge = 0;
   const total = Math.max(0, subtotal - discount + deliveryCharge);
-  return { lines, subtotal, discount, deliveryCharge, total, location, coupon, couponError, errors };
+  return { lines, subtotal, discount, deliveryCharge, total, location, coupon, couponError, errors, points: lines.reduce((s, l) => s + l.points, 0) };
 }

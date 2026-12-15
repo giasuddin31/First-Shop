@@ -148,6 +148,7 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
           source: d.landingSlug ? `landing:${d.landingSlug}` : "site",
           landingPageId: landing?.id ?? null,
           customerId: customer.id,
+          points: q.points,
           items: { create: q.lines.map((l) => ({ ...l })) },
           logs: { create: { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
         },

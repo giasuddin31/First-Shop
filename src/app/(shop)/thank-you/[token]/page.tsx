@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { currentCustomer } from "@/lib/customer-auth";
 import { taka } from "@/lib/format";
 import PurchaseTracker from "@/components/shop/PurchaseTracker";
 
@@ -12,7 +13,12 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const order = await db.order.findUnique({ where: { publicToken: token }, include: { items: true } });
   if (!order) notFound();
-  const { checkout, general } = await getSettings("checkout", "general");
+  const [{ checkout, general, rewards }, me, cust] = await Promise.all([
+    getSettings("checkout", "general", "rewards"),
+    currentCustomer(),
+    order.customerId ? db.customer.findUnique({ where: { id: order.customerId }, select: { passwordHash: true } }) : null,
+  ]);
+  const hasAccount = !!cust?.passwordHash;
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <PurchaseTracker
@@ -48,6 +54,19 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
           <div><b>মোবাইল:</b> {order.phone}</div>
         </div>
       </div>
+      {rewards.enabled && order.customerId && (
+        <div className="mt-6 rounded-2xl bg-brand p-5 text-white">
+          <div className="text-lg font-bold">{order.points > 0 ? `🎁 এই অর্ডার ডেলিভারি হলে পাবেন ${order.points} পয়েন্ট` : "🎁 পয়েন্ট জমিয়ে গিফট পান"}</div>
+          <p className="mt-1 text-sm text-white/85">{rewards.note}</p>
+          {me ? (
+            <Link href="/account" className="btn-accent mt-4">আমার অ্যাকাউন্ট দেখুন</Link>
+          ) : hasAccount ? (
+            <Link href="/account/login" className="btn-accent mt-4">লগইন করে পয়েন্ট দেখুন</Link>
+          ) : (
+            <Link href={`/account/login?t=${order.publicToken}`} className="btn-accent mt-4">এক ক্লিকে অ্যাকাউন্ট খুলুন</Link>
+          )}
+        </div>
+      )}
       <p className="mt-6 text-center text-sm text-gray-600">যেকোনো প্রয়োজনে কল করুন: <a href={`tel:${general.phone}`} className="font-semibold text-brand">{general.phone}</a></p>
       <div className="mt-6 text-center"><Link href="/" className="btn-outline">হোমপেজে ফিরে যান</Link></div>
     </div>

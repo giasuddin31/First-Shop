@@ -4,7 +4,7 @@ import { categoryTree, navCategories } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { CartProvider } from "@/components/shop/CartProvider";
 import Tracking from "@/components/shop/Tracking";
-import { HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
+import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
 import { SocialIcon, waLink, type SocialName } from "@/components/shop/SocialIcon";
 import { Phone, MapPin } from "lucide-react";
 
@@ -58,6 +58,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3">
+              <HeaderAccount />
               <HeaderCart />
               <Link href={general.headerButtonLink || "/shop"} className="btn-accent hidden text-sm sm:inline-flex">
                 {general.headerButtonText}

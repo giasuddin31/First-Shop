@@ -2,10 +2,18 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Menu, ShoppingBag, X } from "lucide-react";
+import { Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCart } from "./CartProvider";
 import CategorySidebar from "./CategorySidebar";
 import type { CategoryNode } from "@/lib/catalog";
+
+export function HeaderAccount() {
+  return (
+    <Link href="/account" className="rounded-full p-2 hover:bg-gray-100" aria-label="আমার অ্যাকাউন্ট" title="আমার অ্যাকাউন্ট">
+      <UserRound size={22} />
+    </Link>
+  );
+}
 
 export function HeaderCart() {
   const { count, ready } = useCart();
@@ -40,6 +48,7 @@ export function MobileMenu({ nav, tree }: { nav: { href: string; label: string }
               {nav.filter((n) => !tree.length || (!n.href.startsWith("/category/") && n.href !== "/shop")).map((n) => (
                 <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded px-2 py-2.5 hover:bg-gray-100">{n.label}</Link>
               ))}
+              <Link href="/account" onClick={() => setOpen(false)} className="rounded px-2 py-2.5 hover:bg-gray-100">আমার অ্যাকাউন্ট ও পয়েন্ট</Link>
             </nav>
             {tree.length > 0 && (
               <>

@@ -186,6 +186,9 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
             {!!quote?.discount && <div className="flex justify-between text-green-700"><dt>ছাড়</dt><dd>-{taka(quote.discount)}</dd></div>}
             <div className="flex justify-between"><dt>ডেলিভারি চার্জ {quote?.location ? `(${quote.location.zone})` : ""}</dt><dd>{f.locationId ? (delivery === 0 ? "ফ্রি" : taka(delivery)) : "জেলা সিলেক্ট করুন"}</dd></div>
             <div className="flex justify-between border-t border-gray-200 pt-2 text-lg font-bold"><dt>সর্বমোট</dt><dd className="text-brand">{taka(total)}</dd></div>
+            {(quote?.points ?? 0) > 0 && (
+              <div className="flex justify-between rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent"><dt>🎁 এই অর্ডারে পাবেন</dt><dd>+{quote!.points} পয়েন্ট</dd></div>
+            )}
           </dl>
 
           {quote?.errors.map((e) => <p key={e} className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800">{e}</p>)}

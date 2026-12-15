@@ -10,6 +10,7 @@ const PERM: Record<SettingKey, Permission> = {
   checkout: "settings.edit",
   notifications: "settings.edit",
   courier: "settings.edit",
+  rewards: "settings.edit",
   tracking: "tracking.edit",
   home: "content.edit",
   footer: "content.edit",

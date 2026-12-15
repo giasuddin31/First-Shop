@@ -8,7 +8,7 @@ export const metadata = { title: "সেটিংস" };
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("settings.edit");
   const sp = await searchParams;
-  const s = await getSettings("general", "checkout", "notifications", "courier");
+  const s = await getSettings("general", "checkout", "notifications", "courier", "rewards");
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="সেটিংস" />
@@ -37,6 +37,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "thankYouText", label: "থ্যাংক-ইউ পেজের লেখা", type: "textarea", rows: 2 },
         { name: "maxOrdersPerPhoneDay", label: "একই মোবাইল থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number", hint: "০ দিলে কোনো সীমা থাকবে না" },
         { name: "maxOrdersPerIpDay", label: "একই IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number" },
+      ]} />
+      <SettingsForm settingKey="rewards" back="/admin/settings" values={s.rewards} title="পয়েন্ট ও গিফট" description="প্রোডাক্টে দেওয়া পয়েন্ট অর্ডার ডেলিভারি হলে কাস্টমারের অ্যাকাউন্টে জমা হয়। নির্দিষ্ট পয়েন্ট হলেই নিজে থেকে গিফট তৈরি হয় — কাস্টমার পেজে দেখা যাবে কাকে দেওয়া বাকি।" fields={[
+        { name: "enabled", label: "পয়েন্ট সিস্টেম চালু", type: "checkbox" },
+        { name: "threshold", label: "কত পয়েন্ট হলে গিফট", type: "number" },
+        { name: "giftName", label: "গিফটের নাম" },
+        { name: "note", label: "কাস্টমারকে দেখানো লেখা", type: "textarea" },
       ]} />
       <SettingsForm settingKey="courier" back="/admin/settings" values={s.courier} title="কুরিয়ার (Steadfast / Pathao)" description={<>API দিলে অর্ডার পেজ থেকে এক ক্লিকে পার্সেল বুক হবে, কুরিয়ারের স্ট্যাটাস (ডেলিভারড/রিটার্ন) নিজে থেকে অর্ডারে আসবে, আর কাস্টমারের আগের ডেলিভারি রেকর্ড দেখা যাবে। Steadfast webhook URL: <code>/api/courier/steadfast</code></>} fields={[
         { name: "steadfastEnabled", label: "Steadfast চালু", type: "checkbox" },

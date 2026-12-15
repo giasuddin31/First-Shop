@@ -90,3 +90,36 @@ test("কুরিয়ার স্ট্যাটাস ম্যাপিং
   assert.equal(mapCourierStatus("Returned"), "RETURNED");
   assert.equal(mapCourierStatus("in_review"), null);
 });
+
+test("পয়েন্ট: ডেলিভারিতে যোগ, রিটার্নে বিয়োগ, ৫০০ হলে গিফট", async () => {
+  const { changeStatus } = await import("../src/lib/orders");
+  const phone = "019" + String(Date.now()).slice(-8);
+  const c = await db.customer.create({ data: { phone, name: "পয়েন্ট টেস্ট" } });
+  const mk = (n: number) =>
+    db.order.create({ data: { publicToken: `${tag}-${n}-${Math.random()}`, customerName: "x", phone, address: "x", district: "x", zone: "x", subtotal: 1, deliveryCharge: 0, total: 1, customerId: c.id, points: 300 } });
+  try {
+    const a = await mk(1), b = await mk(2);
+    await changeStatus(a.id, "DELIVERED", "test");
+    let now = await db.customer.findUniqueOrThrow({ where: { id: c.id } });
+    assert.equal(now.points, 300);
+    await changeStatus(a.id, "DELIVERED", "test"); // দুবার যোগ হবে না
+    await changeStatus(b.id, "DELIVERED", "test"); // 600 → গিফট, 100 বাকি
+    now = await db.customer.findUniqueOrThrow({ where: { id: c.id } });
+    assert.equal(now.points, 100);
+    assert.equal(now.pointsEarned, 600);
+    assert.equal(await db.customerReward.count({ where: { customerId: c.id } }), 1);
+    await changeStatus(b.id, "RETURNED", "test");
+    now = await db.customer.findUniqueOrThrow({ where: { id: c.id } });
+    assert.equal(now.points, -200);
+    assert.equal(now.pointsEarned, 300);
+  } finally {
+    await db.order.deleteMany({ where: { customerId: c.id } });
+    await db.customer.delete({ where: { id: c.id } });
+  }
+});
+
+test("কার্টে প্রোডাক্টের পয়েন্ট হিসাব", async () => {
+  await db.product.update({ where: { id: wallet }, data: { points: 7 } });
+  const q = await quoteCart([{ productId: wallet, quantity: 3 }], dhaka, null);
+  assert.equal(q.points, 21);
+});

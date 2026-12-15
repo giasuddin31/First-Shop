@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { STATUS_LABEL } from "./format";
+import { syncOrderPoints } from "./points";
 import type { OrderStatus } from "@/generated/prisma/client";
 
 const INACTIVE: OrderStatus[] = ["CANCELLED", "RETURNED"];
@@ -29,6 +30,8 @@ export async function changeStatus(id: string, status: OrderStatus, userName: st
         logs: { create: { message: `স্ট্যাটাস: ${STATUS_LABEL[o.status]} → ${STATUS_LABEL[status]}`, userName } },
       },
     });
+    // ডেলিভারি হলে পয়েন্ট যোগ, ক্যান্সেল/রিটার্নে কেটে নেওয়া
+    await syncOrderPoints(tx, id, userName);
   });
 }
 

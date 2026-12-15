@@ -302,6 +302,9 @@ model Order {
   consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)
   courierStatus  String? // কুরিয়ারের সর্বশেষ স্ট্যাটাস
   courierSyncedAt DateTime?
+  // পয়েন্ট: ডেলিভারি হলে কাস্টমারের অ্যাকাউন্টে যোগ হয়
+  points         Int         @default(0)
+  pointsCredited Boolean     @default(false)
   adminNote      String?
   ip             String?
   userAgent      String?
@@ -337,6 +340,7 @@ model OrderItem {
   lineTotal Int
   isUpsell  Boolean  @default(false)
   offerNote String?
+  points    Int      @default(0) // এই লাইনে কত পয়েন্ট (প্রোডাক্টের পয়েন্ট × পরিমাণ)
 }
 
 model OrderLog {
@@ -359,8 +363,55 @@ model Customer {
   ordersCount  Int      @default(0)
   totalSpent   Int      @default(0)
   orders       Order[]
+  // পয়েন্ট ও কাস্টমার লগইন (মোবাইল নম্বর + পাসওয়ার্ড)
+  points       Int      @default(0) // এখনকার ব্যালান্স
+  pointsEarned Int      @default(0) // মোট কত পয়েন্ট পেয়েছে
+  passwordHash String?
+  failedLogins Int      @default(0)
+  lockedUntil  DateTime?
+  pointLogs    PointLog[]
+  rewards      CustomerReward[]
+  sessions     CustomerSession[]
   firstOrderAt DateTime @default(now())
   lastOrderAt  DateTime @default(now())
+}
+
+/// পয়েন্টের প্রতিটা যোগ/বিয়োগের হিসাব
+model PointLog {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderId    String?
+  delta      Int
+  reason     String
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+/// নির্দিষ্ট পয়েন্ট হলে পাওয়া গিফট (যেমন ৫০০ পয়েন্টে গিফট বক্স)
+model CustomerReward {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String
+  points     Int
+  status     String    @default("PENDING") // PENDING = দেওয়া বাকি, GIVEN = দেওয়া হয়েছে
+  note       String?
+  createdAt  DateTime  @default(now())
+  givenAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model CustomerSession {
+  id         String   @id // টোকেনের sha256
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
 }
 
 model AbandonedCheckout {

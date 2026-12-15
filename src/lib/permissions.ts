@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   "landing.edit": "ল্যান্ডিং পেজ ম্যানেজ",
   "customers.view": "কাস্টমার ও অ্যাবান্ডনড লিস্ট দেখা",
   "customers.export": "কাস্টমার ডেটা এক্সপোর্ট",
+  "customers.points": "কাস্টমারের পয়েন্ট বদলানো ও গিফট দেওয়া",
   "blocklist.edit": "ফেক অর্ডার ব্লক (ফোন/IP)",
   "coupons.edit": "কুপন ম্যানেজ",
   "delivery.edit": "ডেলিভারি চার্জ ম্যানেজ",
