@@ -56,7 +56,8 @@ export async function categoryTree(): Promise<CategoryNode[]> {
   for (const c of all) {
     const node = byId.get(c.id)!;
     const parent = c.parentId ? byId.get(c.parentId) : undefined;
-    if (parent) parent.children.push(node);
+    // আইকন/ছবি ছাড়া সাব-ক্যাটাগরি মূল ক্যাটাগরির আইকন দেখায়
+    if (parent) parent.children.push(node.icon || node.image ? node : { ...node, icon: parent.icon });
     else if (!c.parentId) roots.push(node);
   }
   return roots;

@@ -39,7 +39,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       )}
       <h1 className="text-2xl font-bold">{c.name}</h1>
       {c.description && <p className="mt-2 text-gray-600">{c.description}</p>}
-      {c.children.length > 0 && <div className="mt-5"><CategoryTiles cats={c.children} title="সাব-ক্যাটাগরি" /></div>}
+      {c.children.length > 0 && <div className="mt-5"><CategoryTiles cats={c.children.map((s) => (s.icon || s.image ? s : { ...s, icon: c.icon }))} title="সাব-ক্যাটাগরি" /></div>}
       <div className="mt-6">
         <ProductListing params={sp} categoryId={c.id} categoryIds={ids} basePath={`/category/${c.slug}`} />
       </div>
