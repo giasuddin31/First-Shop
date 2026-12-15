@@ -13,6 +13,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PAGES } from "./seed-pages";
 import { addDefaultCategories } from "../src/lib/default-categories";
+import { addStarterBanners } from "../src/lib/default-banners";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
@@ -82,6 +83,11 @@ async function main() {
   if (!process.env.SEED_DEMO && (await db.category.count()) === 0) {
     const n = await addDefaultCategories(db);
     console.log(`✓ ${n}টি ডিফল্ট ক্যাটাগরি তৈরি হয়েছে`);
+  }
+  // শুরুর ১০টা স্লাইডার ব্যানার — শুধু যখন কোনো ব্যানারই নেই (নতুন ইনস্টল)
+  if ((await db.banner.count()) === 0) {
+    const n = await addStarterBanners(db);
+    console.log(`✓ ${n}টি স্লাইডার ব্যানার তৈরি হয়েছে`);
   }
 
   if (process.env.SEED_DEMO && (await db.product.count()) === 0) {

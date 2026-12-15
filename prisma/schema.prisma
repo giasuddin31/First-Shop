@@ -217,6 +217,8 @@ model Banner {
   buttonText  String?
   // "hero" = বড় স্লাইডার, "card" = পাশাপাশি স্ক্রল করা ছোট কার্ড
   placement   String   @default("hero")
+  // false = ছবিতেই লেখা ডিজাইন করা, শিরোনাম শুধু alt হিসেবে (উপরে লেখা বসবে না)
+  overlay     Boolean  @default(true)
   sortOrder   Int      @default(0)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())

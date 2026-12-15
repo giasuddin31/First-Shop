@@ -1,4 +1,5 @@
 "use server";
+import { addStarterBanners } from "@/lib/default-banners";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -36,11 +37,19 @@ export async function saveBanner(form: FormData) {
   const id = s(form, "id");
   const image = s(form, "image");
   if (!image) redirect("/admin/content?error=" + encodeURIComponent("ব্যানারের ছবি দিন"));
-  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), placement: s(form, "placement") === "card" ? "card" : "hero", active: form.get("active") === "on" };
+  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), placement: s(form, "placement") === "card" ? "card" : "hero", overlay: form.get("overlay") === "on", active: form.get("active") === "on" };
   if (id) await db.banner.update({ where: { id }, data });
   else await db.banner.create({ data: { ...data, sortOrder: await db.banner.count() } });
   revalidatePath("/");
   redirect("/admin/content?saved=1");
+}
+
+/** নিত্য সংসারের ১০টা শুরুর স্লাইডার ব্যানার — যেগুলো নেই শুধু সেগুলো যোগ হয় */
+export async function addStarterBannersAction() {
+  await requireAdmin("content.edit");
+  const n = await addStarterBanners(db);
+  revalidatePath("/");
+  redirect(`/admin/content?banners=${n}`);
 }
 
 export async function deleteBanner(form: FormData) {

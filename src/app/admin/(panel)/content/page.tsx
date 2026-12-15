@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { bnNum } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import Flash, { PageHeader } from "@/components/admin/Flash";
@@ -7,18 +8,18 @@ import { SingleMedia } from "@/components/admin/MediaInput";
 import TrustItems from "@/components/admin/TrustItems";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
 import { saveSettingsForm } from "@/app/actions/admin/settings";
-import { saveBanner, deleteBanner, reorderBanners, saveReview, deleteReview, reorderReviews } from "@/app/actions/admin/content";
+import { saveBanner, addStarterBannersAction, deleteBanner, reorderBanners, saveReview, deleteReview, reorderReviews } from "@/app/actions/admin/content";
 
 export const metadata = { title: "হোমপেজ কনটেন্ট" };
 
-type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean; placement?: string };
+type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean; placement?: string; overlay?: boolean };
 function BannerForm({ b }: { b?: B }) {
   return (
     <form action={saveBanner} className="grid gap-3 sm:grid-cols-2">
       {b?.id && <input type="hidden" name="id" value={b.id} />}
       <div className="sm:col-span-2"><label className="label">কোথায় দেখাবে</label>
         <select name="placement" defaultValue={b?.placement || "hero"} className="input">
-          <option value="hero">বড় স্লাইডার (উপরে, পুরো চওড়া — ১৬:৫ ছবি)</option>
+          <option value="hero">বড় স্লাইডার (উপরে, পুরো চওড়া — কম্পিউটারে ১৯২০×৮০০, মোবাইলে ১০৮০×৫৪০ ছবি)</option>
           <option value="card">ছোট কার্ড (পাশাপাশি স্ক্রল — ৩:৪ খাড়া ছবি, নিচে শিরোনাম)</option>
         </select></div>
       <SingleMedia name="image" label="ছবি" defaultValue={b?.image} />
@@ -27,6 +28,7 @@ function BannerForm({ b }: { b?: B }) {
       <input name="subtitle" defaultValue={b?.subtitle || ""} placeholder="ছোট লেখা (ঐচ্ছিক)" className="input" />
       <input name="buttonText" defaultValue={b?.buttonText || ""} placeholder="বাটনের লেখা (ঐচ্ছিক)" className="input" />
       <input name="link" defaultValue={b?.link || ""} placeholder="লিংক, যেমন /product/... বা /lp/..." className="input" />
+      <label className="flex items-center gap-2 text-sm" title="ছবিতেই লেখা ডিজাইন করা থাকলে টিক তুলে দিন — তখন শিরোনাম শুধু গুগল/স্ক্রিন রিডারের জন্য থাকে"><input type="checkbox" name="overlay" defaultChecked={b?.overlay ?? true} /> শিরোনাম/বাটন ছবির উপর দেখাও</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={b?.active ?? true} /> চালু</label>
       <div><SubmitButton className="btn-primary text-sm">{b?.id ? "আপডেট" : "ব্যানার যোগ করুন"}</SubmitButton></div>
     </form>
@@ -46,11 +48,12 @@ export default async function Content({ searchParams }: { searchParams: Promise<
     <div className="max-w-5xl space-y-6">
       <PageHeader title="হোমপেজ কনটেন্ট" />
       <Flash sp={sp} />
-      <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">হোমপেজের চূড়ান্ত ডিজাইন আপনার রেফারেন্স অনুযায়ী সেট করা হবে। তখনো এই ব্যানার, রিভিউ ও সেকশনগুলো এখান থেকেই বদলানো যাবে।</p>
+      {sp.banners != null && <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{Number(sp.banners) ? `✓ ${bnNum(sp.banners)}টি স্লাইডার ব্যানার যোগ হয়েছে।` : "শুরুর সব ব্যানার আগেই আছে।"}</div>}
 
       <section className="card p-5">
         <h2 className="mb-1 text-lg font-semibold">ব্যানার (স্লাইডার ও কার্ড)</h2>
-        <p className="mb-3 text-sm text-gray-600">ছোট কার্ডগুলো হোমপেজে পাশাপাশি স্ক্রল করে দেখায় — অফার, নতুন কালেকশন বা ল্যান্ডিং পেজের লিংক দিন।</p>
+        <p className="mb-3 text-sm text-gray-600">বড় স্লাইডার হোমপেজের সবার উপরে ৫ সেকেন্ড পরপর নিজে থেকে বদলায় (তীর, ডট ও মোবাইলে সোয়াইপ করেও বদলানো যায়)। যত খুশি ব্যানার রাখা যায়, টেনে ক্রম ঠিক করুন। ছোট কার্ডগুলো পাশাপাশি স্ক্রল করে দেখায়।</p>
+        <form action={addStarterBannersAction} className="mb-3"><SubmitButton className="btn-outline text-sm">+ নিত্য সংসারের ১০টা শুরুর স্লাইডার ব্যানার যোগ করুন</SubmitButton></form>
         <SortableList
           items={banners.map((b) => ({
             id: b.id, image: b.image,
