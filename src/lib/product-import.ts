@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { slugify } from "./format";
 import { moveStock, setStock } from "./stock";
+import { saveRemoteImage } from "./uploads";
 
 // Excel/CSV থেকে একসাথে অনেক প্রোডাক্ট — প্রথম সারিতে কলামের নাম (বাংলা বা ইংরেজি), কলামের ক্রম যেকোনো।
 // একই ফাইল আবার আপলোড করলে নতুন প্রোডাক্ট তৈরি হয় না, আগেরটা আপডেট হয় (SKU, না থাকলে নাম + ইউনিট দিয়ে মেলানো)।
@@ -19,7 +20,7 @@ export const IMPORT_COLUMNS = [
   { key: "colors", label: "কালার", aliases: ["colors", "color", "রং"], hint: "কমা দিয়ে আলাদা: লাল, কালো" },
   { key: "sizes", label: "সাইজ", aliases: ["sizes", "size"], hint: "কমা দিয়ে আলাদা: M, L, XL" },
   { key: "short", label: "ছোট বিবরণ", aliases: ["short description", "description", "বিবরণ"], hint: "কার্ডে নামের নিচে এক লাইনে" },
-  { key: "image", label: "ছবির লিংক", aliases: ["image", "image url", "ছবি"], hint: "নিজের সাইটে আপলোড করা ছবির লিংক (ঐচ্ছিক)" },
+  { key: "image", label: "ছবির লিংক", aliases: ["image", "image url", "ছবি"], hint: "ছবির লিংক (ঐচ্ছিক) — একাধিক হলে | দিয়ে আলাদা। লিংক থেকে ছবি নামিয়ে নিজের সাইটে রাখা হয়। কালারের সংখ্যার সমান ছবি দিলে ক্রম অনুযায়ী প্রতিটা কালারের ছবি হয়" },
   { key: "active", label: "চালু", aliases: ["active", "status", "অবস্থা"], hint: "হ্যাঁ / না (খালি = হ্যাঁ)" },
 ] as const;
 
@@ -27,9 +28,21 @@ type Key = (typeof IMPORT_COLUMNS)[number]["key"];
 export type ImportRow = {
   row: number; name: string; price: number; mrp: number | null; cost: number | null; unit: string | null;
   category: string | null; subcategory: string | null; stock: number | null; points: number | null; sku: string | null;
-  colors: string[]; sizes: string[]; short: string | null; image: string | null; active: boolean;
+  colors: string[]; sizes: string[]; short: string | null; images: string[]; active: boolean;
 };
-export type ImportResult = { created: number; updated: number; categoriesCreated: number; errors: { row: number; message: string }[]; total: number };
+export type ImportResult = {
+  created: number; updated: number; categoriesCreated: number; errors: { row: number; message: string }[]; total: number;
+  /** কয়টা প্রোডাক্টে ছবি লাগানো হলো, মোট কয়টা ছবি, আর কোন লিংক নামানো যায়নি */
+  imageProducts: number; imagesSaved: number; imageErrors: { row: number; name: string; url: string; message: string }[];
+};
+export type ImportOptions = { downloadImages?: boolean; saveImage?: (url: string) => Promise<string> };
+
+/** ছবির ঘর থেকে লিংকগুলো আলাদা করে ( | ; নতুন লাইন, বা ফাঁকা জায়গার পরে নতুন http ) */
+export function splitImageUrls(v: unknown): string[] {
+  const out = String(v ?? "").split(/\s*[|;\n]\s*|\s+(?=https?:\/\/)/).map((x) => x.trim())
+    .filter((u) => u.length <= 500 && (/^https?:\/\//i.test(u) || /^\/uploads\//.test(u) || /^\/[\w-]+\//.test(u)));
+  return [...new Set(out)].slice(0, 12);
+}
 
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const BN = "০১২৩৪৫৬৭৮৯";
@@ -87,7 +100,7 @@ export function parseRows(rows: unknown[][]): { items: ImportRow[]; errors: { ro
       colors: list(get("colors")),
       sizes: list(get("sizes")),
       short: text(get("short"), 300),
-      image: (() => { const u = text(get("image"), 300); return u && (u.startsWith("/") || u.startsWith("https://")) ? u : null; })(),
+      images: splitImageUrls(get("image")),
       active: !["না", "no", "0", "false", "off", "বন্ধ", "inactive"].includes(act),
     });
   }
@@ -126,13 +139,16 @@ async function findOrCreateCategory(tx: Db, name: string, parentId: string | nul
 }
 
 /** তালিকার প্রোডাক্টগুলো সেভ করে — আগে থাকলে আপডেট, না থাকলে নতুন */
-export async function importProducts(db: PrismaClient, items: ImportRow[], userName: string): Promise<ImportResult> {
-  const res: ImportResult = { created: 0, updated: 0, categoriesCreated: 0, errors: [], total: items.length };
+export async function importProducts(db: PrismaClient, items: ImportRow[], userName: string, opts: ImportOptions = {}): Promise<ImportResult> {
+  const res: ImportResult = { created: 0, updated: 0, categoriesCreated: 0, errors: [], total: items.length, imageProducts: 0, imagesSaved: 0, imageErrors: [] };
+  const saveImage = opts.saveImage ?? saveRemoteImage;
+  const downloaded = new Map<string, string>(); // একই লিংক দুবার নামানো হয় না
   const made = { n: 0 };
   const catCache = new Map<string, string | null>();
   for (const it of items) {
+    let saved: { id: string; hasImages: boolean } | null = null;
     try {
-      await db.$transaction(async (tx) => {
+      saved = await db.$transaction(async (tx) => {
         // ক্যাটাগরি: "মূল" আর "সাব" নাম দিয়ে খোঁজা, না থাকলে তৈরি
         let categoryId: string | null = null;
         if (it.category) {
@@ -162,7 +178,6 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
           id = existing.id;
           await tx.product.update({ where: { id }, data: it.stock != null ? { ...data, trackStock: true } : data });
           if (it.stock != null) await setStock(tx, id, it.stock, "ADJUST", { note: "Excel ইমপোর্ট", userName });
-          if (it.image && !existing._count.images) await tx.productImage.create({ data: { productId: id, url: it.image } });
           res.updated++;
         } else {
           let slug = baseSlug;
@@ -171,7 +186,6 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
           const p = await tx.product.create({
             data: {
               ...data, slug, categoryId, stock: 0, trackStock: it.stock != null, sortOrder: (last?.sortOrder ?? -1) + 1,
-              ...(it.image ? { images: { create: { url: it.image } } } : {}),
             },
           });
           id = p.id;
@@ -187,11 +201,45 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
           await tx.productSize.deleteMany({ where: { productId: id } });
           await tx.productSize.createMany({ data: it.sizes.map((name, i) => ({ productId: id, name: name.slice(0, 30), priceDiff: 0, sortOrder: i })) });
         }
+        return { id, hasImages: !!existing?._count.images };
       });
     } catch (e) {
       res.errors.push({ row: it.row, message: `"${it.name}" — ${(e as Error).message.split("\n").pop()?.slice(0, 160)}` });
     }
+    // ছবি: প্রোডাক্টে আগে থেকে ছবি না থাকলেই যোগ হয় (তাই আবার ইমপোর্ট করলে ডুপ্লিকেট হয় না, অ্যাডমিনের দেওয়া ছবিও বদলায় না)
+    if (saved && !saved.hasImages && it.images.length) await attachImages(db, saved.id, it, opts.downloadImages !== false, saveImage, downloaded, res);
   }
   res.categoriesCreated = made.n;
   return res;
+}
+
+async function attachImages(
+  db: PrismaClient, productId: string, it: ImportRow, download: boolean, saveImage: (url: string) => Promise<string>,
+  downloaded: Map<string, string>, res: ImportResult,
+) {
+  const urls: (string | null)[] = [];
+  for (const src of it.images) {
+    if (src.startsWith("/")) { urls.push(src); continue; } // নিজের সাইটের ছবি
+    if (!download) { urls.push(null); continue; }
+    try {
+      let local = downloaded.get(src);
+      if (!local) { local = await saveImage(src); downloaded.set(src, local); }
+      urls.push(local);
+    } catch (e) {
+      urls.push(null);
+      res.imageErrors.push({ row: it.row, name: it.name, url: src, message: (e as Error).message.slice(0, 120) });
+    }
+  }
+  const ok = urls.filter((u): u is string => !!u);
+  if (!ok.length) return;
+  await db.productImage.createMany({ data: ok.map((url, i) => ({ productId, url, alt: it.name.slice(0, 120), sortOrder: i })) });
+  // কালারের সংখ্যার সমান ছবি থাকলে প্রতিটা কালারে ক্রম অনুযায়ী ছবি (কালারে ক্লিক করলে সেই ছবি দেখায়)
+  if (it.colors.length > 1 && it.colors.length === it.images.length) {
+    const colors = await db.productColor.findMany({ where: { productId }, orderBy: { sortOrder: "asc" }, select: { id: true } });
+    for (let i = 0; i < colors.length && i < urls.length; i++) {
+      if (urls[i]) await db.productColor.update({ where: { id: colors[i].id }, data: { image: urls[i] } });
+    }
+  }
+  res.imageProducts++;
+  res.imagesSaved += ok.length;
 }

@@ -224,3 +224,32 @@ test("Excel ইমপোর্ট: বাংলা কলাম/সংখ্য�
     await db.category.deleteMany({ where: { name: root } });
   }
 });
+
+test("Excel ইমপোর্ট: ছবির লিংক নামায়, কালারে ছবি বসায়, আবার চালালে ডুপ্লিকেট নয়", async () => {
+  const { parseRows, importProducts } = await import("../src/lib/product-import");
+  const { parseCsv } = await import("../src/lib/csv");
+  const root = `${tag} ছবি`;
+  const csv = `নাম,দাম,মূল ক্যাটাগরি,কালার,ছবির লিংক\n${tag} টুপি,300,${root},"লাল, কালো",https://a.example/1.jpg | https://a.example/2.jpg\n${tag} মোজা,100,${root},,https://a.example/bad.jpg\n${tag} ব্যাগ,500,${root},,/uploads/x/own.webp https://a.example/1.jpg`;
+  const { items } = parseRows(parseCsv(csv));
+  const calls: string[] = [];
+  const saveImage = async (u: string) => { calls.push(u); if (u.includes("bad")) throw new Error("ডাউনলোড হয়নি (404)"); return `/uploads/t/${u.split("/").pop()}.webp`; };
+  try {
+    const r1 = await importProducts(db, items, "test", { saveImage });
+    assert.equal(r1.imageProducts, 2);
+    assert.equal(r1.imagesSaved, 4);
+    assert.equal(r1.imageErrors.length, 1);
+    assert.equal(r1.imageErrors[0].name, `${tag} মোজা`);
+    assert.deepEqual(calls.sort(), ["https://a.example/1.jpg", "https://a.example/2.jpg", "https://a.example/bad.jpg"]); // একই লিংক একবারই নামানো
+    const hat = await db.product.findFirstOrThrow({ where: { name: `${tag} টুপি` }, include: { images: { orderBy: { sortOrder: "asc" } }, colors: { orderBy: { sortOrder: "asc" } } } });
+    assert.deepEqual(hat.images.map((i) => i.url), ["/uploads/t/1.jpg.webp", "/uploads/t/2.jpg.webp"]);
+    assert.deepEqual(hat.colors.map((c) => c.image), ["/uploads/t/1.jpg.webp", "/uploads/t/2.jpg.webp"]);
+    const bag = await db.product.findFirstOrThrow({ where: { name: `${tag} ব্যাগ` }, include: { images: { orderBy: { sortOrder: "asc" } } } });
+    assert.deepEqual(bag.images.map((i) => i.url), ["/uploads/x/own.webp", "/uploads/t/1.jpg.webp"]);
+    const r2 = await importProducts(db, items, "test", { saveImage });
+    assert.deepEqual([r2.imagesSaved, r2.imageErrors.length], [0, 1]); // শুধু আগে ফেল করা মোজার ছবি আবার চেষ্টা হয় (আবার ফেল)
+    assert.equal(await db.productImage.count({ where: { product: { name: { startsWith: tag } } } }), 4);
+  } finally {
+    await db.product.deleteMany({ where: { name: { startsWith: tag } } });
+    await db.category.deleteMany({ where: { name: root } });
+  }
+});
