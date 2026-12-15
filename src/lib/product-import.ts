@@ -1,0 +1,197 @@
+import "server-only";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { slugify } from "./format";
+import { moveStock, setStock } from "./stock";
+
+// Excel/CSV থেকে একসাথে অনেক প্রোডাক্ট — প্রথম সারিতে কলামের নাম (বাংলা বা ইংরেজি), কলামের ক্রম যেকোনো।
+// একই ফাইল আবার আপলোড করলে নতুন প্রোডাক্ট তৈরি হয় না, আগেরটা আপডেট হয় (SKU, না থাকলে নাম + ইউনিট দিয়ে মেলানো)।
+export const IMPORT_COLUMNS = [
+  { key: "name", label: "নাম", aliases: ["name", "product", "product name", "প্রোডাক্ট", "প্রোডাক্টের নাম"], required: true, hint: "প্রোডাক্টের নাম" },
+  { key: "price", label: "দাম", aliases: ["price", "sale price", "sale price (tk)", "price (bdt)", "বিক্রয় দাম"], required: true, hint: "বিক্রয় দাম (টাকা)" },
+  { key: "mrp", label: "MRP", aliases: ["mrp", "old price", "old price (tk)", "old price (bdt)", "compare at price", "কাটা দাম", "আগের দাম"], hint: "কাটা দাম — খালি রাখা যায়" },
+  { key: "cost", label: "কেনা দাম", aliases: ["cost", "cost price", "buying price"], hint: "শুধু অ্যাডমিন দেখবে, লাভের হিসাবে লাগে" },
+  { key: "unit", label: "ইউনিট", aliases: ["unit", "পরিমাণ", "size/unit"], hint: "যেমন ১ কেজি, ৫০০ মিলি" },
+  { key: "category", label: "মূল ক্যাটাগরি", aliases: ["category", "ক্যাটাগরি", "main category"], hint: "না থাকলে নতুন তৈরি হবে" },
+  { key: "subcategory", label: "সাব-ক্যাটাগরি", aliases: ["subcategory", "sub category", "সাব ক্যাটাগরি"], hint: "মূল ক্যাটাগরির ভেতরে; না থাকলে তৈরি হবে" },
+  { key: "stock", label: "স্টক", aliases: ["stock", "qty", "quantity", "পরিমাণ স্টক"], hint: "খালি রাখলে স্টক হিসাব বন্ধ থাকবে (সবসময় অর্ডার নেওয়া যাবে)" },
+  { key: "points", label: "পয়েন্ট", aliases: ["points", "point"], hint: "কাস্টমার কত পয়েন্ট পাবে" },
+  { key: "sku", label: "SKU", aliases: ["sku", "code", "কোড"], hint: "নিজের প্রোডাক্ট কোড — থাকলে এটা দিয়েই মেলানো হয়" },
+  { key: "colors", label: "কালার", aliases: ["colors", "color", "রং"], hint: "কমা দিয়ে আলাদা: লাল, কালো" },
+  { key: "sizes", label: "সাইজ", aliases: ["sizes", "size"], hint: "কমা দিয়ে আলাদা: M, L, XL" },
+  { key: "short", label: "ছোট বিবরণ", aliases: ["short description", "description", "বিবরণ"], hint: "কার্ডে নামের নিচে এক লাইনে" },
+  { key: "image", label: "ছবির লিংক", aliases: ["image", "image url", "ছবি"], hint: "নিজের সাইটে আপলোড করা ছবির লিংক (ঐচ্ছিক)" },
+  { key: "active", label: "চালু", aliases: ["active", "status", "অবস্থা"], hint: "হ্যাঁ / না (খালি = হ্যাঁ)" },
+] as const;
+
+type Key = (typeof IMPORT_COLUMNS)[number]["key"];
+export type ImportRow = {
+  row: number; name: string; price: number; mrp: number | null; cost: number | null; unit: string | null;
+  category: string | null; subcategory: string | null; stock: number | null; points: number | null; sku: string | null;
+  colors: string[]; sizes: string[]; short: string | null; image: string | null; active: boolean;
+};
+export type ImportResult = { created: number; updated: number; categoriesCreated: number; errors: { row: number; message: string }[]; total: number };
+
+const norm = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+const BN = "০১২৩৪৫৬৭৮৯";
+/** "১,২৫০", "Tk 1250", "৳ ১২৫০.০০" → 1250 */
+export function toNumber(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const s = String(v).replace(/[০-৯]/g, (d) => String(BN.indexOf(d))).replace(/[,৳\s]|tk|bdt|টাকা/gi, "");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+const list = (v: unknown) => String(v ?? "").split(/[,،;|]/).map((x) => x.trim()).filter(Boolean).slice(0, 40);
+const text = (v: unknown, max: number) => { const s = String(v ?? "").trim(); return s ? s.slice(0, max) : null; };
+
+/** Excel/CSV-এর সারিগুলো যাচাই করে পরিষ্কার তালিকা বানায় */
+export function parseRows(rows: unknown[][]): { items: ImportRow[]; errors: { row: number; message: string }[]; missing: string[] } {
+  const errors: { row: number; message: string }[] = [];
+  // প্রথম ৫ সারির মধ্যে যেখানে "নাম" আর "দাম" কলাম পাওয়া যায় সেটাই হেডার
+  let h = -1;
+  const idx = {} as Record<Key, number>;
+  for (let r = 0; r < Math.min(5, rows.length) && h < 0; r++) {
+    const cells = (rows[r] ?? []).map(norm);
+    const found = {} as Record<Key, number>;
+    for (const c of IMPORT_COLUMNS) {
+      const i = cells.findIndex((x) => x === norm(c.label) || c.aliases.some((a) => x === norm(a)));
+      if (i >= 0) found[c.key] = i;
+    }
+    if (found.name != null && found.price != null) { h = r; Object.assign(idx, found); }
+  }
+  if (h < 0) return { items: [], errors, missing: ["নাম", "দাম"] };
+
+  const items: ImportRow[] = [];
+  for (let r = h + 1; r < rows.length; r++) {
+    const row = rows[r] ?? [];
+    const get = (k: Key) => (idx[k] == null ? null : row[idx[k]]);
+    if (row.every((c) => c == null || String(c).trim() === "")) continue;
+    const line = r + 1;
+    const name = text(get("name"), 200);
+    const price = toNumber(get("price"));
+    if (!name) { errors.push({ row: line, message: "নাম নেই" }); continue; }
+    if (price == null || price < 0) { errors.push({ row: line, message: `"${name}" — দাম ঠিক নেই` }); continue; }
+    const mrp = toNumber(get("mrp"));
+    const act = norm(get("active"));
+    items.push({
+      row: line, name, price: Math.round(price),
+      mrp: mrp != null && mrp > price ? Math.round(mrp) : null,
+      cost: (() => { const c = toNumber(get("cost")); return c != null && c >= 0 ? Math.round(c) : null; })(),
+      unit: text(get("unit"), 40),
+      category: text(get("category"), 80),
+      subcategory: text(get("subcategory"), 80),
+      stock: (() => { const s = toNumber(get("stock")); return s == null ? null : Math.max(0, Math.round(s)); })(),
+      points: (() => { const p = toNumber(get("points")); return p == null ? null : Math.min(Math.max(Math.round(p), 0), 100000); })(),
+      sku: text(get("sku"), 60),
+      colors: list(get("colors")),
+      sizes: list(get("sizes")),
+      short: text(get("short"), 300),
+      image: (() => { const u = text(get("image"), 300); return u && (u.startsWith("/") || u.startsWith("https://")) ? u : null; })(),
+      active: !["না", "no", "0", "false", "off", "বন্ধ", "inactive"].includes(act),
+    });
+  }
+  return { items, errors, missing: [] };
+}
+
+// চেনা কালারের নাম থেকে সোয়াচের রং (না চিনলে খালি — অ্যাডমিন থেকে দেওয়া যায়)
+const HEX: [RegExp, string][] = [
+  [/^(কালো|black)$/i, "#111827"], [/^(সাদা|white)$/i, "#ffffff"], [/^(ধূসর|ছাই|gr[ae]y)$/i, "#9ca3af"], [/^(খাকি|khaki)$/i, "#c3b091"],
+  [/^(লাল|red)$/i, "#dc2626"], [/^(নীল|blue)$/i, "#2563eb"], [/^(নেভি|নেভি ব্লু|navy)$/i, "#1e3a8a"], [/^(সবুজ|green)$/i, "#16a34a"],
+  [/^(হলুদ|yellow)$/i, "#facc15"], [/^(গোলাপি|pink)$/i, "#ec4899"], [/^(বাদামি|brown)$/i, "#92400e"], [/^(কমলা|orange)$/i, "#f97316"],
+  [/^(বেগুনি|purple)$/i, "#7c3aed"], [/^(মেরুন|maroon)$/i, "#7f1d1d"], [/^(অফ ?হোয়াইট|off ?white|ক্রিম|cream)$/i, "#f5f0e1"],
+];
+const colorHex = (name: string) => HEX.find(([re]) => re.test(name.trim()))?.[1] ?? null;
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+// নতুন মূল ক্যাটাগরির আইকন আন্দাজ — নামের শব্দ মিললে (পরে অ্যাডমিন থেকে বদলানো যায়)
+const ICON_GUESS: [RegExp, string][] = [
+  [/ঔষধ|ওষুধ|medicine|pharma/i, "pill"], [/বই|book/i, "book"], [/মোবাইল|phone/i, "smartphone"], [/ইলেকট্র|electronic/i, "cpu"],
+  [/পোশাক|ফ্যাশন|fashion|cloth/i, "shirt"], [/জুতা|shoe/i, "footprints"], [/খেলনা|toy/i, "toys"], [/গিফট|gift/i, "gift"],
+  [/স্বাস্থ্য|health|মেডিকেল/i, "medical"], [/শিশু|baby/i, "baby"], [/রান্না|kitchen/i, "kitchen"], [/পরিষ্কার|clean/i, "cleaning"],
+  [/গ্রোসারি|grocery|বাজার/i, "basket"], [/খাবার|food|ফুড/i, "food"], [/পানীয়|drink|beverage/i, "drink"], [/বিউটি|কসমেটিক|beauty/i, "heart"],
+  [/স্টেশনারি|stationery/i, "stationery"], [/টুলস|tool|হার্ডওয়্যার/i, "tools"], [/ঘর|home|ফার্নিচার/i, "home"], [/পোষা|pet/i, "pet"],
+];
+const guessIcon = (name: string) => ICON_GUESS.find(([re]) => re.test(name))?.[1] ?? null;
+
+async function findOrCreateCategory(tx: Db, name: string, parentId: string | null, made: { n: number }) {
+  const ex = await tx.category.findFirst({ where: { parentId, name } });
+  if (ex) return ex.id;
+  let slug = slugify(name);
+  for (let i = 2; await tx.category.findUnique({ where: { slug } }); i++) slug = `${slugify(name)}-${i}`;
+  const last = await tx.category.findFirst({ where: { parentId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+  made.n++;
+  return (await tx.category.create({ data: { name, slug, parentId, sortOrder: (last?.sortOrder ?? -1) + 1, icon: parentId ? null : guessIcon(name) } })).id;
+}
+
+/** তালিকার প্রোডাক্টগুলো সেভ করে — আগে থাকলে আপডেট, না থাকলে নতুন */
+export async function importProducts(db: PrismaClient, items: ImportRow[], userName: string): Promise<ImportResult> {
+  const res: ImportResult = { created: 0, updated: 0, categoriesCreated: 0, errors: [], total: items.length };
+  const made = { n: 0 };
+  const catCache = new Map<string, string | null>();
+  for (const it of items) {
+    try {
+      await db.$transaction(async (tx) => {
+        // ক্যাটাগরি: "মূল" আর "সাব" নাম দিয়ে খোঁজা, না থাকলে তৈরি
+        let categoryId: string | null = null;
+        if (it.category) {
+          const key = `${it.category}\u0000${it.subcategory ?? ""}`;
+          if (catCache.has(key)) categoryId = catCache.get(key)!;
+          else {
+            const root = await findOrCreateCategory(tx, it.category, null, made);
+            categoryId = it.subcategory ? await findOrCreateCategory(tx, it.subcategory, root, made) : root;
+            catCache.set(key, categoryId);
+          }
+        }
+        const baseSlug = slugify(it.unit ? `${it.name} ${it.unit}` : it.name);
+        const existing = it.sku
+          ? await tx.product.findFirst({ where: { sku: it.sku }, select: { id: true, stock: true, trackStock: true, _count: { select: { images: true } } } })
+          : await tx.product.findUnique({ where: { slug: baseSlug }, select: { id: true, stock: true, trackStock: true, _count: { select: { images: true } } } });
+
+        const data = {
+          name: it.name, price: it.price, compareAtPrice: it.mrp, unit: it.unit, active: it.active,
+          ...(it.cost != null ? { costPrice: it.cost } : {}),
+          ...(it.points != null ? { points: it.points } : {}),
+          ...(it.short ? { shortDescription: it.short } : {}),
+          ...(it.sku ? { sku: it.sku } : {}),
+          ...(it.category ? { categoryId } : {}),
+        };
+        let id: string;
+        if (existing) {
+          id = existing.id;
+          await tx.product.update({ where: { id }, data: it.stock != null ? { ...data, trackStock: true } : data });
+          if (it.stock != null) await setStock(tx, id, it.stock, "ADJUST", { note: "Excel ইমপোর্ট", userName });
+          if (it.image && !existing._count.images) await tx.productImage.create({ data: { productId: id, url: it.image } });
+          res.updated++;
+        } else {
+          let slug = baseSlug;
+          for (let i = 2; await tx.product.findUnique({ where: { slug } }); i++) slug = `${baseSlug}-${i}`;
+          const last = await tx.product.findFirst({ where: { categoryId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+          const p = await tx.product.create({
+            data: {
+              ...data, slug, categoryId, stock: 0, trackStock: it.stock != null, sortOrder: (last?.sortOrder ?? -1) + 1,
+              ...(it.image ? { images: { create: { url: it.image } } } : {}),
+            },
+          });
+          id = p.id;
+          if (it.stock) await moveStock(tx, id, it.stock, "RESTOCK", { note: "Excel ইমপোর্ট — শুরুর স্টক", userName });
+          res.created++;
+        }
+        // কালার/সাইজ দেওয়া থাকলে পুরো তালিকা বদলায় (খালি থাকলে আগেরটা থাকে)
+        if (it.colors.length) {
+          await tx.productColor.deleteMany({ where: { productId: id } });
+          await tx.productColor.createMany({ data: it.colors.map((name, i) => ({ productId: id, name: name.slice(0, 60), hex: colorHex(name), sortOrder: i })) });
+        }
+        if (it.sizes.length) {
+          await tx.productSize.deleteMany({ where: { productId: id } });
+          await tx.productSize.createMany({ data: it.sizes.map((name, i) => ({ productId: id, name: name.slice(0, 30), priceDiff: 0, sortOrder: i })) });
+        }
+      });
+    } catch (e) {
+      res.errors.push({ row: it.row, message: `"${it.name}" — ${(e as Error).message.split("\n").pop()?.slice(0, 160)}` });
+    }
+  }
+  res.categoriesCreated = made.n;
+  return res;
+}

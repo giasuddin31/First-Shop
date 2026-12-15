@@ -192,3 +192,35 @@ test("বিক্রির রিপোর্ট: MRP, অফার ও কু�
     await db.order.delete({ where: { id: o.id } });
   }
 });
+
+test("Excel ইমপোর্ট: বাংলা কলাম/সংখ্যা পড়ে, দ্বিতীয়বার ডুপ্লিকেট করে না", async () => {
+  const { parseRows, importProducts } = await import("../src/lib/product-import");
+  const { parseCsv } = await import("../src/lib/csv");
+  const root = `${tag} ইমপোর্ট`;
+  const csv = `নাম,দাম,MRP,ইউনিট,মূল ক্যাটাগরি,সাব-ক্যাটাগরি,স্টক,কালার,চালু\n"${tag} চাল, মিনিকেট","৳ ৪২০","৪৬০",৫ কেজি,${root},চাল,১২,,হ্যাঁ\n${tag} শার্ট,650,500,,${root},,,"লাল, কালো",না\n,100\n${tag} ভুল,abc`;
+  const { items, errors } = parseRows(parseCsv(csv));
+  assert.equal(items.length, 2);
+  assert.equal(errors.length, 2); // নাম নেই + দাম ভুল
+  assert.equal(items[0].price, 420);
+  assert.equal(items[0].mrp, 460);
+  assert.equal(items[1].mrp, null); // MRP দামের চেয়ে কম হলে বাদ
+  assert.equal(items[1].active, false);
+  try {
+    const r1 = await importProducts(db, items, "test");
+    assert.deepEqual([r1.created, r1.updated, r1.categoriesCreated, r1.errors.length], [2, 0, 2, 0]);
+    const r2 = await importProducts(db, items, "test");
+    assert.deepEqual([r2.created, r2.updated, r2.categoriesCreated], [0, 2, 0]);
+    const rice = await db.product.findFirstOrThrow({ where: { name: `${tag} চাল, মিনিকেট` }, include: { category: { include: { parent: true } } } });
+    assert.equal(rice.stock, 12);
+    assert.equal(rice.trackStock, true);
+    assert.equal(rice.category?.name, "চাল");
+    assert.equal(rice.category?.parent?.name, root);
+    const shirt = await db.product.findFirstOrThrow({ where: { name: `${tag} শার্ট` }, include: { colors: true } });
+    assert.equal(shirt.trackStock, false);
+    assert.deepEqual(shirt.colors.map((c) => c.name).sort(), ["কালো", "লাল"]);
+  } finally {
+    await db.product.deleteMany({ where: { name: { startsWith: tag } } });
+    await db.category.deleteMany({ where: { parent: { name: root } } });
+    await db.category.deleteMany({ where: { name: root } });
+  }
+});

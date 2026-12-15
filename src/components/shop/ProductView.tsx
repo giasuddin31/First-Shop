@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import NoImage from "./NoImage";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingCart, Zap, Check } from "lucide-react";
@@ -94,10 +95,10 @@ export default function ProductView({ product: p }: { product: ProductViewData }
       {/* ছবি */}
       <div>
         <div className="aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-          {mainImg && (
+          {mainImg ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
-          )}
+          ) : <NoImage name={p.name} big />}
         </div>
         {thumbs.length > 1 && (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">

@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions";
 import { csvResponse } from "@/lib/csv";
 import { stockReport, STATUS_TEXT } from "@/lib/stock-report";
 import { salesReport } from "@/lib/sales-report";
+import { IMPORT_COLUMNS } from "@/lib/product-import";
 import { dateTime, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 
@@ -47,6 +48,30 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     return csvResponse(`abandoned-${stamp}.csv`, [
       ["Name", "Phone", "Address", "District", "Cart", "Total", "Date"],
       ...rows.map((a) => [a.name, a.phone, a.address, a.district, (a.cart as { name: string; quantity: number }[]).map((c) => `${c.name} x${c.quantity}`).join("; "), a.total, dateTime(a.updatedAt)]),
+    ]);
+  }
+  // ইমপোর্টের নমুনা ফাইল — এই কলামগুলোই আপলোডে পড়া হয়
+  if (kind === "product-template" && can(u.permissions, "products.edit")) {
+    return csvResponse("nitto-products-template.csv", [
+      IMPORT_COLUMNS.map((c) => c.label),
+      ["মিনিকেট চাল", 420, 460, 380, "৫ কেজি", "চাল, ডাল ও আটা", "চাল", 25, 4, "RICE-5KG", "", "", "নতুন মৌসুমের চাল", "", "হ্যাঁ"],
+      ["কটন টি-শার্ট", 650, 850, "", "", "ফ্যাশন", "ছেলেদের পোশাক", "", 6, "", "কালো, সাদা, নেভি", "M, L, XL", "", "", "হ্যাঁ"],
+    ]);
+  }
+  // সব প্রোডাক্ট একই ফরম্যাটে — Excel-এ দাম/স্টক বদলে আবার আপলোড করা যায়
+  if (kind === "products" && can(u.permissions, "products.view")) {
+    const ps = await db.product.findMany({
+      orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }], take: 20000,
+      include: { category: { include: { parent: true } }, colors: { orderBy: { sortOrder: "asc" } }, sizes: { orderBy: { sortOrder: "asc" } }, images: { take: 1, orderBy: { sortOrder: "asc" } } },
+    });
+    return csvResponse(`products-${stamp}.csv`, [
+      IMPORT_COLUMNS.map((c) => c.label),
+      ...ps.map((p) => {
+        const root = p.category?.parent ?? p.category;
+        return [p.name, p.price, p.compareAtPrice ?? "", p.costPrice ?? "", p.unit ?? "", root?.name ?? "", p.category?.parent ? p.category.name : "",
+          p.trackStock ? p.stock : "", p.points, p.sku ?? "", p.colors.map((c) => c.name).join(", "), p.sizes.map((x) => x.name).join(", "),
+          p.shortDescription ?? "", p.images[0]?.url ?? "", p.active ? "হ্যাঁ" : "না"];
+      }),
     ]);
   }
   if (kind === "sales" && can(u.permissions, "dashboard.view")) {

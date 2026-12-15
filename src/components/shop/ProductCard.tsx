@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NoImage from "./NoImage";
 import { bnNum, taka } from "@/lib/format";
 import { inStock, type CardProduct } from "@/lib/catalog";
 import QuickAdd from "./QuickAdd";
@@ -12,10 +13,10 @@ export default function ProductCard({ p }: { p: CardProduct }) {
   return (
     <div className="group card relative flex flex-col overflow-hidden transition hover:shadow-md">
       <Link href={`/product/${p.slug}`} className="relative block aspect-square overflow-hidden bg-white">
-        {img && (
+        {img ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={img} alt={p.images[0]?.alt || p.name} loading="lazy" className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${available ? "" : "opacity-60"}`} />
-        )}
+        ) : <NoImage name={p.name} />}
         {p.points > 0 && (
           <span className="absolute left-0 top-0 rounded-br-xl bg-accent px-2.5 py-1 text-xs font-bold text-white shadow-sm">+{bnNum(p.points)} পয়েন্ট</span>
         )}

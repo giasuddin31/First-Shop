@@ -23,7 +23,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const edit = can(u.permissions, "products.edit");
   return (
     <div>
-      <PageHeader title="প্রোডাক্ট">{edit && <Link href="/admin/products/new" className="btn-primary text-sm">+ নতুন প্রোডাক্ট</Link>}</PageHeader>
+      <PageHeader title="প্রোডাক্ট">{edit && <><Link href="/admin/products/import" className="btn-outline text-sm">Excel থেকে ইমপোর্ট</Link><Link href="/admin/products/new" className="btn-primary text-sm">+ নতুন প্রোডাক্ট</Link></>}</PageHeader>
       <Flash sp={sp} />
       <form className="card mb-3 flex flex-wrap gap-2 p-3">
         <input name="q" defaultValue={sp.q} placeholder="নাম বা SKU" className="input max-w-xs" />
