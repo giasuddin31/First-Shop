@@ -193,7 +193,9 @@ async function cached(phone: string, provider: string, fn: () => Promise<Omit<Fr
     await db.fraudCheck.create({ data: { phone, provider, data } });
     return { ...data, provider, checkedAt: new Date().toISOString() };
   } catch (e) {
-    return { provider, error: (e as Error).message, checkedAt: new Date().toISOString() };
+    const err = e as Error;
+    const msg = err.name === "TimeoutError" || err.message === "fetch failed" ? "কুরিয়ারের সার্ভারে যোগাযোগ করা যায়নি, পরে আবার চেক করুন" : err.message;
+    return { provider, error: msg, checkedAt: new Date().toISOString() };
   }
 }
 
