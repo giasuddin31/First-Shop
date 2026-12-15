@@ -42,3 +42,24 @@ test("রেট লিমিট সীমার পরে আটকায়", (
   for (let i = 0; i < 3; i++) assert.equal(rateLimit(key, 3, 60_000), true);
   assert.equal(rateLimit(key, 3, 60_000), false);
 });
+
+test("প্রোফাইল ছবি: ৪০০×৪০০ WebP হয়, ছবি না হলে বা বড় হলে এরর", async () => {
+  const sharp = (await import("sharp")).default;
+  const { processAvatar, AVATAR_MAX_BYTES } = await import("../src/lib/uploads");
+  const png = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#194D34" } }).png().toBuffer();
+  const out = await processAvatar(png, "image/png");
+  const meta = await sharp(out).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ["webp", 400, 400]);
+  await assert.rejects(processAvatar(Buffer.from("<svg></svg>"), "image/svg+xml"), /JPG, PNG বা WebP/);
+  await assert.rejects(processAvatar(Buffer.from("not an image"), "image/jpeg"), /খোলা যাচ্ছে না/);
+  await assert.rejects(processAvatar(Buffer.alloc(AVATAR_MAX_BYTES + 1), "image/jpeg"), /৩MB/);
+});
+
+test("ছবির লিংক ভাগ করা ও প্রাইভেট ঠিকানা আটকানো", async () => {
+  const { splitImageUrls } = await import("../src/lib/product-import");
+  const { isPrivateAddress } = await import("../src/lib/uploads");
+  assert.deepEqual(splitImageUrls("https://a.com/1.jpg | https://a.com/2.jpg\nhttps://a.com/3.jpg https://a.com/1.jpg"), ["https://a.com/1.jpg", "https://a.com/2.jpg", "https://a.com/3.jpg"]);
+  assert.deepEqual(splitImageUrls("ftp://x/y.jpg | javascript:alert(1)"), []);
+  for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.0.5", "172.20.1.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "104.21.3.4", "2606:4700::1"]) assert.equal(isPrivateAddress(ip), false, ip);
+});

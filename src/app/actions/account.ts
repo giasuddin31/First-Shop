@@ -5,6 +5,8 @@ import { hashPassword, verifyPassword } from "@/lib/auth";
 import { normalizePhone } from "@/lib/format";
 import { clientInfo } from "@/lib/request";
 import { rateLimit } from "@/lib/rate-limit";
+import { deleteAvatar, saveAvatar } from "@/lib/uploads";
+import { revalidatePath } from "next/cache";
 import {
   CUSTOMER_LOCK_MINUTES, CUSTOMER_MAX_FAILED, createCustomerSession, currentCustomer,
   customerPasswordProblem, destroyCustomerSession, revokeCustomerSessions,
@@ -85,4 +87,37 @@ export async function updateCustomerProfile(form: FormData) {
   const address = str(form, "address").slice(0, 300);
   if (name) await db.customer.update({ where: { id: c.id }, data: { name, address: address || c.address } });
   redirect("/account?saved=1");
+}
+
+export type AvatarState = { error?: string; ok?: string } | undefined;
+
+/** কাস্টমার নিজের প্রোফাইল ছবি আপলোড / বদলায় */
+export async function uploadCustomerAvatar(_: AvatarState, form: FormData): Promise<AvatarState> {
+  const c = await currentCustomer();
+  if (!c) redirect("/account/login");
+  if (!rateLimit(`avatar:${c.id}`, 10, 60 * 60_000)) return { error: "অনেকবার ছবি বদলানো হয়েছে, এক ঘণ্টা পর চেষ্টা করুন" };
+  const file = form.get("avatar");
+  if (!(file instanceof File) || !file.size) return { error: "একটা ছবি বাছাই করুন" };
+  let url: string;
+  try {
+    url = await saveAvatar(file);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "ছবি আপলোড হয়নি" };
+  }
+  await db.customer.update({ where: { id: c.id }, data: { avatar: url } });
+  await deleteAvatar(c.avatar);
+  revalidatePath("/", "layout");
+  return { ok: "ছবি সেভ হয়েছে" };
+}
+
+/** প্রোফাইল ছবি মুছে ফেলা */
+export async function removeCustomerAvatar(_: AvatarState): Promise<AvatarState> {
+  const c = await currentCustomer();
+  if (!c) redirect("/account/login");
+  if (c.avatar) {
+    await db.customer.update({ where: { id: c.id }, data: { avatar: null } });
+    await deleteAvatar(c.avatar);
+  }
+  revalidatePath("/", "layout");
+  return { ok: "ছবি সরানো হয়েছে" };
 }

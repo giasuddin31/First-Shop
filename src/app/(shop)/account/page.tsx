@@ -6,6 +6,8 @@ import { getSetting } from "@/lib/settings";
 import { bnNum, dateTime, STATUS_COLOR, STATUS_LABEL, taka } from "@/lib/format";
 import { customerLogout, updateCustomerProfile } from "@/app/actions/account";
 import { Gift, LogOut, Star } from "lucide-react";
+import Avatar from "@/components/shop/Avatar";
+import AvatarForm from "@/components/shop/AvatarForm";
 
 export const metadata = { title: "আমার অ্যাকাউন্ট", robots: { index: false } };
 
@@ -26,9 +28,12 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">আসসালামু আলাইকুম, {c.name}</h1>
-          <p className="text-sm text-gray-600">মোবাইল: {c.phone}</p>
+        <div className="flex items-center gap-3">
+          <Avatar src={c.avatar} name={c.name} size={56} />
+          <div>
+            <h1 className="text-2xl font-bold">আসসালামু আলাইকুম, {c.name}</h1>
+            <p className="text-sm text-gray-600">মোবাইল: {c.phone}</p>
+          </div>
         </div>
         <form action={customerLogout}><button className="btn-outline text-sm"><LogOut size={16} /> লগআউট</button></form>
       </div>
@@ -111,6 +116,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         <aside className="space-y-6">
           <section className="card p-4">
             <h2 className="mb-3 font-semibold">আমার তথ্য</h2>
+            <div className="mb-4 border-b border-gray-100 pb-4"><AvatarForm src={c.avatar} name={c.name} /></div>
             <form action={updateCustomerProfile} className="space-y-3">
               <div><label className="label" htmlFor="p-name">নাম</label><input id="p-name" name="name" defaultValue={c.name} maxLength={100} className="input" /></div>
               <div><label className="label" htmlFor="p-addr">ঠিকানা</label><textarea id="p-addr" name="address" defaultValue={c.address || ""} rows={2} maxLength={300} className="input" /></div>

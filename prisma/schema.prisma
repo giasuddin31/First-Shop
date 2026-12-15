@@ -374,6 +374,7 @@ model Customer {
   points       Int      @default(0) // এখনকার ব্যালান্স
   pointsEarned Int      @default(0) // মোট কত পয়েন্ট পেয়েছে
   passwordHash String?
+  avatar       String? // কাস্টমারের নিজের প্রোফাইল ছবি (/uploads/avatars/...)
   failedLogins Int      @default(0)
   lockedUntil  DateTime?
   pointLogs    PointLog[]

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Avatar from "@/components/shop/Avatar";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -44,7 +45,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
               <tbody>
                 {list.map((c) => (
                   <tr key={c.id} className="border-t border-gray-100">
-                    <td className="p-3"><Link href={`/admin/customers/${c.id}`} className="font-medium text-teal-800 hover:underline">{c.name}</Link>{c.passwordHash && <span className="ml-1 text-xs text-gray-400" title="অ্যাকাউন্ট চালু">●</span>}</td>
+                    <td className="p-3"><Link href={`/admin/customers/${c.id}`} className="inline-flex items-center gap-2 font-medium text-teal-800 hover:underline"><Avatar src={c.avatar} name={c.name} size={28} />{c.name}</Link>{c.passwordHash && <span className="ml-1 text-xs text-gray-400" title="অ্যাকাউন্ট চালু">●</span>}</td>
                     <td><Link href={`/admin/orders?q=${c.phone}`} className="text-teal-700">{c.phone}</Link></td>
                     <td>{c.district}</td><td className="text-right">{c.ordersCount}</td><td className="text-right">{taka(c.totalSpent)}</td>
                     <td className="text-right font-semibold">{c.points}{c._count.rewards > 0 && <span className="ml-1" title="গিফট দেওয়া বাকি">🎁</span>}</td>

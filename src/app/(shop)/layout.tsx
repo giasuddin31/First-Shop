@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { categoryTree, navCategories } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { currentCustomer } from "@/lib/customer-auth";
 import { CartProvider } from "@/components/shop/CartProvider";
 import Tracking from "@/components/shop/Tracking";
 import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
@@ -20,11 +21,12 @@ export async function generateMetadata() {
 }
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [{ general, footer }, cats, pages, tree] = await Promise.all([
+  const [{ general, footer }, cats, pages, tree, me] = await Promise.all([
     getSettings("general", "footer"),
     navCategories(),
     db.page.findMany({ where: { showInFooter: true }, select: { slug: true, title: true }, orderBy: { title: "asc" } }),
     categoryTree(),
+    currentCustomer(),
   ]);
   const nav = [
     { href: "/", label: "হোম" },
@@ -58,7 +60,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3">
-              <HeaderAccount />
+              <HeaderAccount avatar={me?.avatar} name={me?.name} />
               <HeaderCart />
               <Link href={general.headerButtonLink || "/shop"} className="btn-accent hidden text-sm sm:inline-flex">
                 {general.headerButtonText}

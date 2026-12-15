@@ -5,9 +5,17 @@ import { createPortal } from "react-dom";
 import { Menu, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCart } from "./CartProvider";
 import CategorySidebar from "./CategorySidebar";
+import Avatar from "./Avatar";
 import type { CategoryNode } from "@/lib/catalog";
 
-export function HeaderAccount() {
+export function HeaderAccount({ avatar, name }: { avatar?: string | null; name?: string | null }) {
+  if (name) {
+    return (
+      <Link href="/account" className="rounded-full p-1 hover:bg-gray-100" aria-label="আমার অ্যাকাউন্ট" title={`আমার অ্যাকাউন্ট (${name})`}>
+        <Avatar src={avatar} name={name} size={32} />
+      </Link>
+    );
+  }
   return (
     <Link href="/account" className="rounded-full p-2 hover:bg-gray-100" aria-label="আমার অ্যাকাউন্ট" title="আমার অ্যাকাউন্ট">
       <UserRound size={22} />

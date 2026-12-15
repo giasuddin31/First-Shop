@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import { getSetting } from "@/lib/settings";
 import { dateTime, STATUS_COLOR, STATUS_LABEL, taka } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
+import Avatar from "@/components/shop/Avatar";
 import { SubmitButton } from "@/components/admin/ui";
 import { adjustPoints, setRewardStatus } from "@/app/actions/admin/customers";
 
@@ -30,6 +31,14 @@ export default async function CustomerDetail({ params, searchParams }: { params:
         <Link href={`/admin/orders?q=${c.phone}`} className="btn-outline text-sm">অর্ডারগুলো</Link>
       </PageHeader>
       <Flash sp={sp} />
+      <div className="mb-4 flex items-center gap-4">
+        {c.avatar ? (
+          <a href={c.avatar} target="_blank" rel="noopener" title="বড় করে দেখুন"><Avatar src={c.avatar} name={c.name} size={96} className="ring-2 ring-gray-200" /></a>
+        ) : (
+          <Avatar name={c.name} size={96} />
+        )}
+        <div className="text-sm text-gray-600">{c.avatar ? "কাস্টমারের নিজের দেওয়া প্রোফাইল ছবি" : "কাস্টমার এখনো প্রোফাইল ছবি দেয়নি"}</div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-4">
         {[["মোবাইল", c.phone], ["অর্ডার", `${c.ordersCount}টি · ${taka(c.totalSpent)}`], ["পয়েন্ট ব্যালান্স", `${c.points} (মোট পেয়েছে ${c.pointsEarned})`], ["অ্যাকাউন্ট", c.passwordHash ? "চালু (লগইন করতে পারে)" : "পাসওয়ার্ড সেট করেনি"]].map(([k, v]) => (
           <div key={k} className="card p-4"><div className="text-xs text-gray-500">{k}</div><div className="mt-1 font-semibold">{v}</div></div>
