@@ -1,4 +1,6 @@
-{$DOMAIN}, www.{$DOMAIN} {
+# SITE_ADDRESS: ডোমেইন থাকলে "yourshop.com, www.yourshop.com" (ফ্রি SSL নিজে নেয়)
+#               ডোমেইন না থাকলে ":80" (সার্ভারের IP দিয়ে http-তে চলে)
+{$SITE_ADDRESS} {
 	encode zstd gzip
 	@www host www.{$DOMAIN}
 	redir @www https://{$DOMAIN}{uri} permanent

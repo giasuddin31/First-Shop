@@ -1,5 +1,5 @@
 # এক কমান্ডে পুরো সাইট চালু: docker compose up -d --build
-# আগে .env ফাইলে DOMAIN, POSTGRES_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD দিন (deploy/env.production.example দেখুন)
+# সহজ উপায়: deploy/install.sh চালান, সে নিজেই .env বানায়। হাতে করলে deploy/env.production.example দেখুন
 services:
   db:
     image: postgres:16-alpine
@@ -34,7 +34,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop?schema=public
-      SITE_URL: https://${DOMAIN}
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-0}
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -47,6 +48,7 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       DOMAIN: ${DOMAIN}
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

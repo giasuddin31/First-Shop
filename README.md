@@ -84,19 +84,21 @@ GitHub-এ পুশ করলে `.github/workflows/ci.yml` নিজে থে
 
 ## সার্ভারে লাইভ করা (VPS + Docker)
 
-১. একটা Ubuntu VPS নিন (২GB RAM যথেষ্ট) ও তাতে Docker ইনস্টল করুন।
-২. ডোমেইনের DNS-এ `A` রেকর্ড (`@` ও `www`) সার্ভারের IP-তে দিন।
-৩. সার্ভারে কোড আনুন, তারপর:
+**সবচেয়ে সহজ উপায় — এক কমান্ড।** Ubuntu 22.04/24.04 VPS-এ SSH দিয়ে ঢুকে এটা পেস্ট করুন:
 
 ```bash
-cp deploy/env.production.example .env   # DOMAIN, পাসওয়ার্ড ইত্যাদি বদলান
-docker compose up -d --build
+curl -fsSL https://raw.githubusercontent.com/giasuddin31/First-Shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
 ```
 
-এতেই ডাটাবেস, সাইট, ফ্রি SSL (HTTPS, অটো রিনিউ) আর প্রতিদিন রাত ৩টার অটো ব্যাকআপ (`./backups`, ১৪ দিন রাখে) চালু হয়ে যাবে। প্রথমবার `ADMIN_EMAIL` / `ADMIN_PASSWORD` দিয়ে `/admin` এ লগইন করে পাসওয়ার্ড বদলান ও 2FA চালু করুন।
+স্ক্রিপ্ট দুটো প্রশ্ন করবে (ডোমেইন — না থাকলে Enter, আর অ্যাডমিন ইমেইল)। তারপর নিজে থেকেই Docker ইনস্টল, কোড নামানো, শক্ত পাসওয়ার্ড বানানো, ফায়ারওয়াল, ডাটাবেস, সাইট, ফ্রি SSL আর প্রতিদিন রাত ৩টার অটো ব্যাকআপ (`/opt/shop/backups`, ১৪ দিন) চালু করবে। শেষে অ্যাডমিন লিংক, ইমেইল ও পাসওয়ার্ড দেখাবে।
+
+- **ডোমেইন পরে যোগ করা:** ডোমেইনের DNS-এ `A` রেকর্ড (`@` ও `www`) সার্ভারের IP-তে দিন, তারপর `sudo bash /opt/shop/deploy/set-domain.sh yourshop.com`
+- **কোড আপডেট:** আবার `sudo bash install.sh` চালান (ডেটা মোছে না)।
+
+হাতে করতে চাইলে: `cp deploy/env.production.example .env` → মান বদলান → `docker compose up -d --build`
 
 **ফায়ারওয়াল:** `ufw allow 22,80,443/tcp && ufw enable` — বাকি সব পোর্ট বন্ধ থাকবে (ডাটাবেস বাইরে থেকে দেখা যায় না)।
-**আপডেট:** `git pull && docker compose up -d --build`
+**আপডেট (হাতে):** `cd /opt/shop && git pull && docker compose up -d --build`
 **ব্যাকআপ থেকে ফেরত আনা:** `docker compose exec -T db pg_restore -U shop -d shop --clean < backups/db_<তারিখ>.dump`
 **CDN (ঐচ্ছিক):** ডোমেইন Cloudflare-এ রাখলে ছবি/ফাইল আরও দ্রুত লোড হবে ও বাড়তি ফায়ারওয়াল পাবেন (SSL মোড: Full strict)।
 

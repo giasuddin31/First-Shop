@@ -38,7 +38,8 @@ export async function createSession(userId: string, verified: boolean) {
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    // https হলে কুকি শুধু https-এ যাবে; ডোমেইন ছাড়া (http://IP) চালালেও লগইন কাজ করবে
+    secure: (process.env.SITE_URL || "").startsWith("https://"),
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
