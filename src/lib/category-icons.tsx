@@ -6,8 +6,8 @@ import {
 } from "lucide-react";
 
 export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string; color: string }> = {
-  tag: { icon: Tag, label: "সাধারণ", color: "#0f766e" },
-  store: { icon: Store, label: "দোকান", color: "#0f766e" },
+  tag: { icon: Tag, label: "সাধারণ", color: "#194D34" },
+  store: { icon: Store, label: "দোকান", color: "#194D34" },
   shirt: { icon: Shirt, label: "পোশাক / ফ্যাশন", color: "#7c3aed" },
   footprints: { icon: Footprints, label: "জুতা", color: "#92400e" },
   watch: { icon: Watch, label: "ঘড়ি", color: "#334155" },
@@ -21,12 +21,12 @@ export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string; c
   cpu: { icon: Cpu, label: "ইলেকট্রনিক্স", color: "#ca8a04" },
   zap: { icon: Zap, label: "ইলেকট্রিক্যাল", color: "#eab308" },
   gamepad: { icon: Gamepad2, label: "গেমিং", color: "#4f46e5" },
-  book: { icon: BookOpen, label: "বই", color: "#0f766e" },
+  book: { icon: BookOpen, label: "বই", color: "#194D34" },
   library: { icon: Library, label: "লাইব্রেরি", color: "#047857" },
   briefcase: { icon: Briefcase, label: "অফিস / জব", color: "#ea580c" },
   sofa: { icon: Sofa, label: "ফার্নিচার", color: "#c2410c" },
   home: { icon: Home, label: "ঘর সাজানো", color: "#0d9488" },
-  basket: { icon: ShoppingBasket, label: "গ্রোসারি", color: "#0f766e" },
+  basket: { icon: ShoppingBasket, label: "গ্রোসারি", color: "#194D34" },
   apple: { icon: Apple, label: "ফল", color: "#dc2626" },
   carrot: { icon: Carrot, label: "সবজি", color: "#ea580c" },
   food: { icon: UtensilsCrossed, label: "রেডি ফুড", color: "#b45309" },
@@ -37,7 +37,7 @@ export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string; c
   pet: { icon: PawPrint, label: "পোষা প্রাণী", color: "#a16207" },
   gift: { icon: Gift, label: "গিফট", color: "#be123c" },
   package: { icon: Package, label: "অন্যান্য", color: "#57534e" },
-  grid: { icon: LayoutGrid, label: "সব", color: "#0f766e" },
+  grid: { icon: LayoutGrid, label: "সব", color: "#194D34" },
 };
 
 /** আইকন (রঙিন) → না থাকলে ছবি → না থাকলে সাধারণ ট্যাগ আইকন */

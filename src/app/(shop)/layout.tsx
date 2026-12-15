@@ -15,7 +15,7 @@ export async function generateMetadata() {
   return {
     title: { default: `${general.siteName} — ${general.tagline}`, template: `%s | ${general.siteName}` },
     description: general.tagline,
-    icons: general.favicon ? { icon: general.favicon } : undefined,
+    icons: { icon: general.favicon || "/brand/icon-192.png", apple: "/brand/apple-touch-icon.png" },
   };
 }
 
@@ -36,7 +36,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
 
   return (
     <CartProvider>
-      <div style={{ ["--brand" as string]: general.primaryColor, background: general.backgroundColor || "#ffffff" }} className="flex min-h-screen flex-col">
+      <div style={{ ["--brand" as string]: general.primaryColor, ["--accent" as string]: general.accentColor, background: general.backgroundColor || "#ffffff" }} className="flex min-h-screen flex-col">
         <Tracking />
         {general.announcement && (
           <div className="bg-brand px-4 py-1.5 text-center text-xs text-white sm:text-sm">{general.announcement}</div>
@@ -47,7 +47,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             <Link href="/" className="flex items-center gap-2 text-xl font-bold text-brand">
               {general.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={general.logo} alt={general.siteName} className="h-10 w-auto" />
+                <img src={general.logo} alt={general.siteName} className="h-8 w-auto sm:h-10" />
               ) : (
                 general.siteName
               )}
@@ -59,7 +59,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             </nav>
             <div className="ml-auto flex items-center gap-3">
               <HeaderCart />
-              <Link href={general.headerButtonLink || "/shop"} className="btn-primary hidden text-sm sm:inline-flex">
+              <Link href={general.headerButtonLink || "/shop"} className="btn-accent hidden text-sm sm:inline-flex">
                 {general.headerButtonText}
               </Link>
             </div>

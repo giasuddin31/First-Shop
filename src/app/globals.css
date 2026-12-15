@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand: var(--brand, #0f766e);
-  --color-brand-dark: color-mix(in srgb, var(--brand, #0f766e) 80%, black);
+/* inline: ক্লাসগুলো সরাসরি var(--brand) ব্যবহার করে, তাই অ্যাডমিনের ব্র্যান্ড কালার পেজে কাজ করে */
+@theme inline {
+  --color-brand: var(--brand, #194d34);
+  --color-brand-dark: color-mix(in srgb, var(--brand, #194d34) 80%, black);
+  --color-accent: var(--accent, #ff751f);
+  --color-accent-dark: color-mix(in srgb, var(--accent, #ff751f) 85%, black);
   --font-sans: var(--font-latin), var(--font-bn), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -11,6 +14,7 @@ body { @apply bg-white text-gray-900 antialiased; }
 
 @layer components {
 .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-brand text-white hover:bg-brand-dark; }
+.btn-accent { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-accent text-white hover:bg-accent-dark; }
 .btn-dark { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-gray-900 text-white hover:bg-black; }
 .btn-outline { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300 bg-white hover:bg-gray-50; }
 .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-red-600 text-white hover:bg-red-700; }

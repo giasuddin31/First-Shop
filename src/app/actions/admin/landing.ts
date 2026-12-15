@@ -8,7 +8,7 @@ import { uniqueSlug } from "./products";
 
 const STARTER = `<!DOCTYPE html>
 <html><head><style>
-.hero{padding:48px 16px;text-align:center;background:#0f766e;color:#fff;font-family:inherit}
+.hero{padding:48px 16px;text-align:center;background:#194D34;color:#fff;font-family:inherit}
 .hero h1{font-size:32px;margin:0 0 12px}
 .hero a{display:inline-block;margin-top:16px;background:#f59e0b;color:#111;padding:12px 28px;border-radius:8px;font-weight:700;text-decoration:none}
 .features{max-width:720px;margin:32px auto;padding:0 16px;line-height:1.8}

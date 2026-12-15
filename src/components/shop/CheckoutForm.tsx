@@ -191,7 +191,7 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
           {quote?.errors.map((e) => <p key={e} className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800">{e}</p>)}
           {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-          <button disabled={submitting || !lines.length} className="btn-primary mt-4 w-full py-3.5 text-lg">
+          <button disabled={submitting || !lines.length} className="btn-accent mt-4 w-full py-3.5 text-lg">
             {submitting ? <Loader2 className="animate-spin" /> : null} {texts.buttonText} — {taka(total)}
           </button>
         </div>

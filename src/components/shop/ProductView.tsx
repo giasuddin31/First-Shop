@@ -214,7 +214,7 @@ export default function ProductView({ product: p }: { product: ProductViewData }
           <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-outline py-3.5 text-base">
             {added ? <><Check size={18} /> কার্টে যোগ হয়েছে</> : <><ShoppingCart size={18} /> Add to Cart</>}
           </button>
-          <button onClick={() => addAll(true)} disabled={!p.inStock} className="btn-primary py-3.5 text-base">
+          <button onClick={() => addAll(true)} disabled={!p.inStock} className="btn-accent py-3.5 text-base">
             <Zap size={18} /> Order Now
           </button>
         </div>

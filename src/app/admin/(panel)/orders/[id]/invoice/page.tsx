@@ -15,7 +15,10 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
       <style>{`@media print { aside, header, .no-print, button { display:none !important } main { padding:0 !important } body { background:#fff } }`}</style>
       <div className="no-print mb-4"><PrintButton /></div>
       <div className="flex justify-between border-b pb-4">
-        <div><div className="text-xl font-bold">{g.siteName}</div><div>{g.address}</div><div>{g.phone}</div></div>
+        <div>{g.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={g.logo} alt={g.siteName} className="mb-1 h-10 w-auto" />
+        ) : <div className="text-xl font-bold">{g.siteName}</div>}<div>{g.address}</div><div>{g.phone}</div></div>
         <div className="text-right"><div className="text-lg font-bold">ইনভয়েস</div><div>#{o.number}</div><div>{dateTime(o.createdAt)}</div></div>
       </div>
       <div className="mt-4"><b>প্রাপক:</b> {o.customerName}<br />{o.phone}<br />{o.address}, {o.district}{o.notes && <><br />নোট: {o.notes}</>}</div>

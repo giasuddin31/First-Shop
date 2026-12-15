@@ -3,10 +3,10 @@ import { db } from "./db";
 // সাইটের সব সেটিংস — অ্যাডমিন প্যানেল থেকে বদলানো যায়
 export const DEFAULT_SETTINGS = {
   general: {
-    siteName: "Firas Shop",
-    tagline: "বিশ্বস্ত অনলাইন শপ",
-    logo: "",
-    favicon: "",
+    siteName: "Nitto Songsar",
+    tagline: "নিত্য সংসারের বিশ্বস্ত অনলাইন শপ",
+    logo: "/brand/logo.png",
+    favicon: "/brand/icon-192.png",
     phone: "01586368113",
     whatsapp: "01586368113",
     email: "",
@@ -16,7 +16,9 @@ export const DEFAULT_SETTINGS = {
     headerButtonText: "অর্ডার করুন",
     headerButtonLink: "/shop",
     announcement: "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন",
-    primaryColor: "#0f766e",
+    primaryColor: "#194D34",
+    // "অর্ডার করুন" বাটনের রং
+    accentColor: "#FF751F",
     // দোকানের পেজের ব্যাকগ্রাউন্ড (হালকা ক্রিম)
     backgroundColor: "#f5f3ea",
   },
@@ -38,7 +40,7 @@ export const DEFAULT_SETTINGS = {
   },
   footer: {
     about: "আমরা মানসম্মত পণ্য ন্যায্য দামে সারা বাংলাদেশে ক্যাশ অন ডেলিভারিতে পৌঁছে দিই।",
-    copyright: "© Firas Shop. সর্বস্বত্ব সংরক্ষিত।",
+    copyright: "© Nitto Songsar. সর্বস্বত্ব সংরক্ষিত।",
     facebook: "",
     instagram: "",
     youtube: "",
