@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { STATUS_LABEL } from "./format";
 import { syncOrderPoints } from "./points";
+import { moveStock } from "./stock";
 import type { OrderStatus } from "@/generated/prisma/client";
 
 const INACTIVE: OrderStatus[] = ["CANCELLED", "RETURNED"];
@@ -19,7 +20,9 @@ export async function changeStatus(id: string, status: OrderStatus, userName: st
         if (!i.productId) continue;
         const p = await tx.product.findUnique({ where: { id: i.productId }, select: { trackStock: true } });
         if (!p?.trackStock) continue;
-        await tx.product.update({ where: { id: i.productId }, data: { stock: nowActive ? { decrement: i.quantity } : { increment: i.quantity } } });
+        await moveStock(tx, i.productId, nowActive ? -i.quantity : i.quantity, nowActive ? "ORDER" : "CANCEL", {
+          orderId: id, userName, note: `অর্ডার #${o.number}: ${STATUS_LABEL[status]}`,
+        });
       }
     }
     await tx.order.update({

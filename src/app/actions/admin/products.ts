@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/format";
+import { moveStock, setStock } from "@/lib/stock";
 
 const colorS = z.object({ id: z.string().optional(), name: z.string().min(1).max(60), hex: z.string().max(20).nullish(), swatch: z.string().max(300).nullish(), image: z.string().max(300).nullish() });
 const sizeS = z.object({ id: z.string().optional(), name: z.string().min(1).max(30), priceDiff: z.number().int() });
@@ -29,7 +30,7 @@ export async function uniqueSlug(base: string, model: "product" | "category" | "
 }
 
 export async function saveProduct(form: FormData) {
-  await requireAdmin("products.edit");
+  const u = await requireAdmin("products.edit");
   const id = String(form.get("id") || "") || undefined;
   const str = (k: string) => String(form.get(k) || "").trim() || null;
   const int = (k: string) => (form.get(k) === "" || form.get(k) == null ? null : Math.round(Number(form.get(k))));
@@ -57,7 +58,8 @@ export async function saveProduct(form: FormData) {
     active: form.get("active") === "on",
     featured: form.get("featured") === "on",
     trackStock: form.get("trackStock") === "on",
-    stock: int("stock") ?? 0,
+    costPrice: (() => { const v = int("costPrice"); return v == null || v < 0 ? null : v; })(),
+    lowStockAlert: (() => { const v = int("lowStockAlert"); return v == null || v < 0 ? null : v; })(),
     allowBackorder: form.get("allowBackorder") === "on",
     videoUrl: str("videoUrl"),
     whatsappButton: form.get("whatsappButton") === "on",
@@ -68,11 +70,18 @@ export async function saveProduct(form: FormData) {
 
   const pid = await db.$transaction(async (tx) => {
     let p;
-    if (id) p = await tx.product.update({ where: { id }, data });
-    else {
+    const stock = int("stock");
+    if (id) {
+      p = await tx.product.update({ where: { id }, data });
+      // স্টক বদলালে পার্থক্যটা হিসাবের খাতায় যায়
+      // শুধু ফর্মে হাতে বদলানো অংশটুকু যায় — ফর্ম খোলা অবস্থায় অর্ডার এলে সেই বিক্রি মুছে যায় না
+      const orig = int("stockOrig");
+      if (stock != null && orig != null && stock !== orig) await moveStock(tx, p.id, stock - orig, "EDIT", { userName: u.name });
+    } else {
       // নতুন প্রোডাক্ট ক্যাটাগরির শেষে যাবে (ম্যানুয়াল সিরিয়াল নষ্ট হবে না)
       const last = await tx.product.findFirst({ where: { categoryId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
       p = await tx.product.create({ data: { ...data, sortOrder: (last?.sortOrder ?? -1) + 1 } });
+      if (stock) await moveStock(tx, p.id, stock, "RESTOCK", { note: "শুরুর স্টক", userName: u.name });
     }
     await tx.productImage.deleteMany({ where: { productId: p.id } });
     if (images.length) await tx.productImage.createMany({ data: images.map((url, i) => ({ productId: p.id, url, sortOrder: i })) });
@@ -107,24 +116,48 @@ export async function deleteProduct(form: FormData) {
 }
 
 export async function duplicateProduct(form: FormData) {
-  await requireAdmin("products.edit");
+  const u = await requireAdmin("products.edit");
   const src = await db.product.findUnique({ where: { id: String(form.get("id")) }, include: { images: true, colors: true, sizes: true } });
   if (!src) return;
   const { id: _i, createdAt: _c, updatedAt: _u, images, colors, sizes, ...rest } = src;
   void _i; void _c; void _u;
   const p = await db.product.create({
     data: {
-      ...rest, name: `${src.name} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "product"), active: false,
+      ...rest, stock: 0, name: `${src.name} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "product"), active: false,
       images: { create: images.map(({ url, alt, sortOrder }) => ({ url, alt, sortOrder })) },
       colors: { create: colors.map(({ name, hex, swatch, image, sortOrder }) => ({ name, hex, swatch, image, sortOrder })) },
       sizes: { create: sizes.map(({ name, priceDiff, sortOrder }) => ({ name, priceDiff, sortOrder })) },
     },
   });
+  if (src.stock) await db.$transaction((tx) => moveStock(tx, p.id, src.stock, "RESTOCK", { note: "কপি করার সময়ের স্টক", userName: u.name }));
   redirect(`/admin/products/${p.id}?saved=1`);
 }
 
 export async function quickStock(form: FormData) {
-  await requireAdmin("products.edit");
-  await db.product.update({ where: { id: String(form.get("id")) }, data: { stock: Math.round(Number(form.get("stock")) || 0) } });
+  const u = await requireAdmin("products.edit");
+  const v = Math.round(Number(form.get("stock")) || 0);
+  await db.$transaction((tx) => setStock(tx, String(form.get("id")), v, "ADJUST", { userName: u.name }));
   revalidatePath("/admin/products");
+  revalidatePath("/admin/stock");
+}
+
+/** স্টক পেজ থেকে মাল আসা (+), নষ্ট/হারানো (-) বা সরাসরি গুনে সেট করা */
+export async function adjustStock(form: FormData) {
+  const u = await requireAdmin("products.edit");
+  const id = String(form.get("id") || "");
+  const mode = String(form.get("mode") || "in");
+  const qty = Math.round(Number(form.get("qty")));
+  const note = String(form.get("note") || "").trim() || null;
+  const back = String(form.get("_back") || "/admin/stock");
+  const safeBack = back.startsWith("/admin/stock") ? back : "/admin/stock";
+  const sep = safeBack.includes("?") ? "&" : "?";
+  if (!id || !Number.isFinite(qty) || qty < 0 || qty > 1_000_000 || (mode !== "set" && qty === 0))
+    redirect(`${safeBack}${sep}error=${encodeURIComponent("সঠিক পরিমাণ দিন")}`);
+  await db.$transaction(async (tx) => {
+    if (mode === "set") await setStock(tx, id, qty, "ADJUST", { note: note || "গুনে ঠিক করা", userName: u.name });
+    else if (mode === "out") await moveStock(tx, id, -qty, "ADJUST", { note: note || "নষ্ট/হারানো", userName: u.name });
+    else await moveStock(tx, id, qty, "RESTOCK", { note, userName: u.name });
+  });
+  revalidatePath("/", "layout");
+  redirect(`${safeBack}${sep}saved=1`);
 }

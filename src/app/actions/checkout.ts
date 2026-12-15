@@ -11,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { sendServerEvent, trackingContext } from "@/lib/capi";
 import { notifyNewOrder } from "@/lib/notify";
+import { moveStock } from "@/lib/stock";
 
 const lineSchema = z.object({
   productId: z.string().max(40),
@@ -114,12 +115,13 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
     order = await db.$transaction(async (tx) => {
       // স্টক কমানো (স্টক ট্র্যাক করা প্রোডাক্টে)
       const qty = new Map<string, number>();
+      const tracked: [string, number][] = [];
       for (const l of q.lines) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
       for (const [pid, n] of qty) {
         const p = await tx.product.findUnique({ where: { id: pid }, select: { trackStock: true, allowBackorder: true, stock: true, name: true } });
         if (!p?.trackStock) continue;
         if (!p.allowBackorder && p.stock < n) throw new Error(`"${p.name}" পর্যাপ্ত স্টকে নেই`);
-        await tx.product.update({ where: { id: pid }, data: { stock: { decrement: n } } });
+        tracked.push([pid, n]);
       }
       if (q.coupon) await tx.coupon.update({ where: { code: q.coupon.code }, data: { usedCount: { increment: 1 } } });
 
@@ -129,6 +131,8 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
         update: { name: d.name, address: d.address, district: q.location!.name, ordersCount: { increment: 1 }, totalSpent: { increment: q.total }, lastOrderAt: new Date() },
       });
 
+      // কেনা দাম অর্ডারে সেভ থাকে (লাভের রিপোর্টের জন্য) — কাস্টমারের কাছে যায় না
+      const costs = new Map((await tx.product.findMany({ where: { id: { in: [...qty.keys()] } }, select: { id: true, costPrice: true } })).map((p) => [p.id, p.costPrice]));
       const o = await tx.order.create({
         data: {
           publicToken: token,
@@ -149,11 +153,12 @@ export async function placeOrder(input: z.input<typeof orderSchema>): Promise<Pl
           landingPageId: landing?.id ?? null,
           customerId: customer.id,
           points: q.points,
-          items: { create: q.lines.map((l) => ({ ...l })) },
+          items: { create: q.lines.map((l) => ({ ...l, costPrice: costs.get(l.productId) ?? null })) },
           logs: { create: { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
         },
         include: { items: true },
       });
+      for (const [pid, n] of tracked) await moveStock(tx, pid, -n, "ORDER", { orderId: o.id, note: `অর্ডার #${o.number}` });
       if (vid) await tx.abandonedCheckout.updateMany({ where: { visitorId: vid }, data: { recovered: true } });
       await tx.abandonedCheckout.updateMany({ where: { phone, recovered: false }, data: { recovered: true } });
       return o;

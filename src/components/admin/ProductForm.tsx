@@ -12,7 +12,7 @@ type Upsell = { upsellId: string; offerType: string; offerValue: number };
 type P = {
   id: string; name: string; slug: string; price: number; compareAtPrice: number | null; sku: string | null;
   shortDescription: string | null; description: string | null; categoryId: string | null; unit?: string | null; points?: number;
-  active: boolean; featured: boolean; trackStock: boolean; stock: number; allowBackorder: boolean;
+  active: boolean; featured: boolean; trackStock: boolean; stock: number; allowBackorder: boolean; costPrice?: number | null; lowStockAlert?: number | null;
   videoUrl: string | null; whatsappButton: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null;
   images: string[]; colors: Color[]; sizes: Size[]; upsells: Upsell[]; suggested: string[];
 };
@@ -130,7 +130,9 @@ export default function ProductForm({ product: p, categories, allProducts }: {
       <Section title="স্টক / ইনভেন্টরি">
         <div className="flex flex-wrap items-center gap-5 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" name="trackStock" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} /> স্টক হিসাব রাখুন</label>
-          {trackStock && <label className="flex items-center gap-2">স্টকে আছে <input name="stock" type="number" defaultValue={p?.stock ?? 0} className="input w-28" /></label>}
+          {trackStock && <label className="flex items-center gap-2">স্টকে আছে <input name="stock" type="number" defaultValue={p?.stock ?? 0} className="input w-28" /><input type="hidden" name="stockOrig" value={p?.stock ?? 0} /></label>}
+          {trackStock && <label className="flex items-center gap-2" title="খালি রাখলে স্টক পেজের সেটিংসের সংখ্যা">এর কম হলে &quot;স্টক কম&quot; <input name="lowStockAlert" type="number" min={0} defaultValue={p?.lowStockAlert ?? ""} placeholder="ডিফল্ট" className="input w-24" /></label>}
+          <label className="flex items-center gap-2" title="শুধু অ্যাডমিন দেখবে">কেনা দাম (৳) <input name="costPrice" type="number" min={0} defaultValue={p?.costPrice ?? ""} placeholder="ঐচ্ছিক" className="input w-28" /></label>
           {trackStock && <label className="flex items-center gap-2"><input type="checkbox" name="allowBackorder" defaultChecked={p?.allowBackorder} /> স্টক শেষ হলেও অর্ডার নিন (প্রি-অর্ডার)</label>}
         </div>
         <p className="mt-2 text-xs text-gray-500">স্টক ০ হলে প্রোডাক্টে &quot;স্টক আউট&quot; দেখাবে এবং অর্ডার বাটন বন্ধ থাকবে। অর্ডার ক্যান্সেল/রিটার্ন করলে স্টক নিজে থেকে ফেরত যোগ হয়।</p>

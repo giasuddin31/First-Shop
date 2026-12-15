@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { uniqueSlug } from "./products";
 import { CATEGORY_ICONS } from "@/lib/category-icons";
+import { addDefaultCategories } from "@/lib/default-categories";
 
 export async function saveCategory(form: FormData) {
   await requireAdmin("categories.edit");
@@ -40,6 +41,14 @@ export async function deleteCategory(form: FormData) {
   await db.category.delete({ where: { id: String(form.get("id")) } });
   revalidatePath("/", "layout");
   redirect("/admin/categories?deleted=1");
+}
+
+/** নিত্য সংসারের ডিফল্ট ক্যাটাগরি — যেগুলো নেই শুধু সেগুলো যোগ হয় */
+export async function addDefaults() {
+  await requireAdmin("categories.edit");
+  const n = await addDefaultCategories(db);
+  revalidatePath("/", "layout");
+  redirect(`/admin/categories?added=${n}`);
 }
 
 export async function reorderCategories(ids: string[]) {

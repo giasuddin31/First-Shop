@@ -12,6 +12,7 @@ import sharp from "sharp";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PAGES } from "./seed-pages";
+import { addDefaultCategories } from "../src/lib/default-categories";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
@@ -75,6 +76,12 @@ async function main() {
   // পেজ
   for (const p of PAGES) {
     await db.page.upsert({ where: { slug: p.slug }, create: p, update: {} });
+  }
+
+  // শুরুর ক্যাটাগরি — শুধু একদম নতুন ইনস্টলে (ডিলিট করা ক্যাটাগরি আবার ফিরে আসবে না)
+  if (!process.env.SEED_DEMO && (await db.category.count()) === 0) {
+    const n = await addDefaultCategories(db);
+    console.log(`✓ ${n}টি ডিফল্ট ক্যাটাগরি তৈরি হয়েছে`);
   }
 
   if (process.env.SEED_DEMO && (await db.product.count()) === 0) {

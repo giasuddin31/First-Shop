@@ -4,14 +4,16 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package, FolderTree, FileCode2, Users, UserX, ShieldBan, Ticket, Truck,
-  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X,
+  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X, Boxes, ReceiptText,
 } from "lucide-react";
 import { can, type Permission } from "@/lib/permissions";
 
 const NAV: { href: string; label: string; icon: React.ElementType; perm: Permission }[] = [
   { href: "/admin", label: "ড্যাশবোর্ড ও রিপোর্ট", icon: LayoutDashboard, perm: "dashboard.view" },
+  { href: "/admin/reports", label: "বিক্রির রিপোর্ট", icon: ReceiptText, perm: "dashboard.view" },
   { href: "/admin/orders", label: "অর্ডার", icon: ShoppingCart, perm: "orders.view" },
   { href: "/admin/products", label: "প্রোডাক্ট", icon: Package, perm: "products.view" },
+  { href: "/admin/stock", label: "স্টক হিসাব", icon: Boxes, perm: "products.view" },
   { href: "/admin/categories", label: "ক্যাটাগরি", icon: FolderTree, perm: "categories.edit" },
   { href: "/admin/landing", label: "ল্যান্ডিং পেজ", icon: FileCode2, perm: "landing.edit" },
   { href: "/admin/customers", label: "কাস্টমার", icon: Users, perm: "customers.view" },

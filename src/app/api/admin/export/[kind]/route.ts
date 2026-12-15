@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { currentAdmin } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { csvResponse } from "@/lib/csv";
+import { stockReport, STATUS_TEXT } from "@/lib/stock-report";
+import { salesReport } from "@/lib/sales-report";
 import { dateTime, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 
@@ -45,6 +47,28 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     return csvResponse(`abandoned-${stamp}.csv`, [
       ["Name", "Phone", "Address", "District", "Cart", "Total", "Date"],
       ...rows.map((a) => [a.name, a.phone, a.address, a.district, (a.cart as { name: string; quantity: number }[]).map((c) => `${c.name} x${c.quantity}`).join("; "), a.total, dateTime(a.updatedAt)]),
+    ]);
+  }
+  if (kind === "sales" && can(u.permissions, "dashboard.view")) {
+    const g = (k: string) => sp.get(k) || undefined;
+    const r = await salesReport({ from: g("from"), to: g("to"), status: g("status"), cat: g("cat"), q: g("q"), sort: g("sort") });
+    const t = r.totals;
+    return csvResponse(`sales-${r.from}-to-${r.to}.csv`, [
+      ["Product", "Category", "Orders", "Units", "MRP value", "MRP discount", "Offer discount", "Coupon discount", "Total discount", "Net sales", "Cost", "Profit"],
+      ...r.rows.map((p) => [p.name, p.category || "", p.orders, p.units, p.mrpValue, p.mrpDiscount, p.offerDiscount, p.couponDiscount, p.discount, p.net, p.costKnown ? p.cost : "", p.profit ?? ""]),
+      ["TOTAL", "", r.filtered ? "" : t.orders, t.units, t.mrpValue, t.mrpDiscount, t.offerDiscount, t.couponDiscount, t.discount, t.net, t.cost || "", t.profit ?? ""],
+      [],
+      ["Period", `${r.from} to ${r.to}`], ["Delivery charges", r.filtered ? "" : t.delivery], ["Order totals incl. delivery", r.filtered ? "" : t.grand],
+    ]);
+  }
+  if (kind === "stock" && can(u.permissions, "products.view")) {
+    const { rows } = await stockReport({ q: sp.get("q") || undefined, cat: sp.get("cat") || undefined, status: sp.get("status") || undefined, sort: sp.get("sort") || undefined });
+    return csvResponse(`stock-${stamp}.csv`, [
+      ["Product", "SKU", "Unit", "Category", "Stock", "Status", "Sold (30 days)", "Days left", "Price", "Cost price", "Stock value (price)", "Stock value (cost)", "Active"],
+      ...rows.map((p) => [
+        p.name, p.sku || "", p.unit || "", p.category || "", p.trackStock ? p.stock : "", STATUS_TEXT[p.status], p.sold30, p.daysLeft ?? "",
+        p.price, p.costPrice ?? "", p.trackStock ? p.saleValue : "", p.costValue ?? "", p.active ? "Yes" : "No",
+      ]),
     ]);
   }
   return new Response("Forbidden", { status: 403 });

@@ -114,6 +114,8 @@ model Product {
   featured         Boolean  @default(false)
   trackStock       Boolean  @default(true)
   stock            Int      @default(0)
+  costPrice        Int? // কেনা দাম (শুধু অ্যাডমিন দেখে — স্টকের মূল্য হিসাবের জন্য)
+  lowStockAlert    Int? // এর নিচে নামলে "স্টক কম" (খালি = সেটিংসের সংখ্যা)
   allowBackorder   Boolean  @default(false)
   videoUrl         String? // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
   whatsappButton   Boolean  @default(true)
@@ -131,6 +133,7 @@ model Product {
   landingIn   LandingProduct[]
   orderItems  OrderItem[]
   reviews     Review[]
+  stockLogs   StockLog[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -341,6 +344,8 @@ model OrderItem {
   isUpsell  Boolean  @default(false)
   offerNote String?
   points    Int      @default(0) // এই লাইনে কত পয়েন্ট (প্রোডাক্টের পয়েন্ট × পরিমাণ)
+  mrp       Int? // অর্ডারের সময় এক পিসের MRP (কাটা দাম) — ছাড়ের হিসাবের জন্য
+  costPrice Int? // অর্ডারের সময় এক পিসের কেনা দাম — লাভের হিসাবের জন্য (শুধু অ্যাডমিন)
 }
 
 model OrderLog {
@@ -496,4 +501,21 @@ model FraudCheck {
   createdAt DateTime @default(now())
 
   @@index([phone, provider, createdAt])
+}
+
+// স্টকের প্রতিটা ওঠানামার হিসাব — অর্ডার, ক্যান্সেল/রিটার্ন, হাতে যোগ/বাদ
+model StockLog {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  delta     Int // + আসা, - যাওয়া
+  after     Int // এর পরে স্টক কত
+  type      String // ORDER | CANCEL | RESTOCK | ADJUST | EDIT
+  note      String?
+  orderId   String?
+  userName  String?
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
+  @@index([createdAt])
 }

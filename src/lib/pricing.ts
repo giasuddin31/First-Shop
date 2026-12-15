@@ -24,6 +24,7 @@ export type PricedLine = {
   isUpsell: boolean;
   offerNote: string | null;
   points: number;
+  mrp: number | null; // এক পিসের MRP (কাটা দাম), না থাকলে null
 };
 
 export type Quote = {
@@ -126,6 +127,7 @@ export async function quoteCart(
       isUpsell,
       offerNote,
       points: Math.max(0, p.points) * l.quantity,
+      mrp: p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice + (size?.priceDiff ?? 0) : null,
     });
   }
 

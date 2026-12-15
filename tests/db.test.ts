@@ -123,3 +123,72 @@ test("কার্টে প্রোডাক্টের পয়েন্ট
   const q = await quoteCart([{ productId: wallet, quantity: 3 }], dhaka, null);
   assert.equal(q.points, 21);
 });
+
+test("স্টক: ক্যান্সেলে ফেরত, আবার চালুতে কমে, সব হিসাব খাতায়", async () => {
+  const { changeStatus } = await import("../src/lib/orders");
+  const { moveStock } = await import("../src/lib/stock");
+  const p = await db.product.create({ data: { name: "Stock test", slug: `${tag}-stock`, price: 100, stock: 0 } });
+  const o = await db.order.create({
+    data: { publicToken: `${tag}-st-${Math.random()}`, customerName: "x", phone: "01900000000", address: "x", district: "x", zone: "x", subtotal: 1, deliveryCharge: 0, total: 1, items: { create: { productId: p.id, name: "Stock test", unitPrice: 100, quantity: 3, lineTotal: 300 } } },
+  });
+  try {
+    await db.$transaction((tx) => moveStock(tx, p.id, 10, "RESTOCK", { note: "মাল এসেছে" }));
+    await db.$transaction((tx) => moveStock(tx, p.id, -3, "ORDER", { orderId: o.id }));
+    await changeStatus(o.id, "CANCELLED", "test");
+    assert.equal((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock, 10);
+    await changeStatus(o.id, "PENDING", "test");
+    assert.equal((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock, 7);
+    const logs = await db.stockLog.findMany({ where: { productId: p.id }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(logs.map((l) => [l.type, l.delta, l.after]), [["RESTOCK", 10, 10], ["ORDER", -3, 7], ["CANCEL", 3, 10], ["ORDER", -3, 7]]);
+  } finally {
+    await db.order.delete({ where: { id: o.id } });
+    await db.product.delete({ where: { id: p.id } });
+  }
+});
+
+test("ডিফল্ট ক্যাটাগরি দুবার চালালেও ডুপ্লিকেট হয় না", async () => {
+  const { addDefaultCategories, DEFAULT_CATEGORIES } = await import("../src/lib/default-categories");
+  const before = new Set((await db.category.findMany({ select: { id: true } })).map((c) => c.id));
+  try {
+    await addDefaultCategories(db);
+    const n1 = await db.category.count();
+    assert.equal(await addDefaultCategories(db), 0);
+    assert.equal(await db.category.count(), n1);
+    for (const c of DEFAULT_CATEGORIES) assert.ok(await db.category.findFirst({ where: { OR: [{ slug: c.slug }, { name: c.name }] } }), c.slug);
+  } finally {
+    // টেস্টে নতুন যোগ হওয়াগুলো মুছে আগের অবস্থায় ফেরা
+    const added = (await db.category.findMany({ select: { id: true, parentId: true } })).filter((c) => !before.has(c.id));
+    await db.category.deleteMany({ where: { id: { in: added.filter((c) => c.parentId).map((c) => c.id) } } });
+    await db.category.deleteMany({ where: { id: { in: added.map((c) => c.id) } } });
+  }
+});
+
+test("বিক্রির রিপোর্ট: MRP, অফার ও কুপন ছাড় আলাদা, মোট মেলে", async () => {
+  const { salesReport } = await import("../src/lib/sales-report");
+  const name = `${tag} রিপোর্ট`;
+  const o = await db.order.create({
+    data: {
+      publicToken: `${tag}-sr-${Math.random()}`, customerName: "x", phone: "01900000001", address: "x", district: "x", zone: "x",
+      subtotal: 900, discount: 90, deliveryCharge: 70, total: 880,
+      items: { create: [
+        { name, unitPrice: 300, quantity: 2, discount: 0, lineTotal: 600, mrp: 400, costPrice: 200 },
+        { name: `${name} ২`, unitPrice: 400, quantity: 1, discount: 100, lineTotal: 300 },
+      ] },
+    },
+  });
+  try {
+    const r = await salesReport({ q: tag });
+    const a = r.rows.find((x) => x.name === name)!, b = r.rows.find((x) => x.name === `${name} ২`)!;
+    assert.equal(a.mrpDiscount, 200);
+    assert.equal(a.couponDiscount + b.couponDiscount, 90); // কুপন ভাগ হয়ে যোগফল ঠিক
+    assert.equal(a.couponDiscount, 60);
+    assert.equal(a.net, 540);
+    assert.equal(a.profit, 140);
+    assert.equal(b.offerDiscount, 100);
+    assert.equal(b.profit, null);
+    assert.equal(r.totals.net, 810);
+    assert.equal(r.totals.discount, 200 + 100 + 90);
+  } finally {
+    await db.order.delete({ where: { id: o.id } });
+  }
+});

@@ -135,7 +135,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
           </div>
           {lowStock.length > 0 && (
             <div className="card border-orange-200 p-4">
-              <h2 className="mb-3 font-semibold text-orange-700">স্টক কম / শেষ</h2>
+              <h2 className="mb-3 flex items-center justify-between font-semibold text-orange-700">স্টক কম / শেষ <Link href="/admin/stock?status=attention" className="text-xs font-normal underline">পুরো স্টক হিসাব →</Link></h2>
               <ul className="space-y-1 text-sm">{lowStock.map((p) => <li key={p.id} className="flex justify-between"><Link href={`/admin/products/${p.id}`}>{p.name}</Link><span className={p.stock <= 0 ? "font-semibold text-red-600" : ""}>{p.stock}</span></li>)}</ul>
             </div>
           )}

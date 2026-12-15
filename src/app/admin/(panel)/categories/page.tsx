@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import SortableList from "@/components/admin/SortableList";
-import { reorderCategories, saveCategory } from "@/app/actions/admin/catalog";
+import { addDefaults, reorderCategories, saveCategory } from "@/app/actions/admin/catalog";
 import { SubmitButton } from "@/components/admin/ui";
 import IconPicker from "@/components/admin/IconPicker";
 import { CategoryIcon } from "@/lib/category-icons";
@@ -19,8 +19,11 @@ export default async function Categories({ searchParams }: { searchParams: Promi
   const cats = [...roots.flatMap((r) => [r, ...all.filter((c) => c.parentId === r.id)]), ...all.filter((c) => c.parentId && !roots.some((r) => r.id === c.parentId))];
   return (
     <div className="max-w-4xl">
-      <PageHeader title="ক্যাটাগরি ম্যানেজমেন্ট" />
+      <PageHeader title="ক্যাটাগরি ম্যানেজমেন্ট">
+        <form action={addDefaults}><SubmitButton className="btn-outline text-sm">+ ডিফল্ট ক্যাটাগরি যোগ করুন (২৪টি মূল + সাব)</SubmitButton></form>
+      </PageHeader>
       <Flash sp={sp} />
+      {sp.added != null && <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{Number(sp.added) ? `✓ ${sp.added}টি নতুন ক্যাটাগরি/সাব-ক্যাটাগরি যোগ হয়েছে। নিচে থেকে নাম, আইকন বা সিরিয়াল বদলাতে পারবেন।` : "সব ডিফল্ট ক্যাটাগরি আগেই আছে।"}</div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
           <p className="mb-2 text-sm text-gray-600">টেনে বা তীর দিয়ে ক্যাটাগরির ক্রম ঠিক করুন (সাইডবার, মেনু ও হোমপেজে এই ক্রমে দেখাবে; সাব-ক্যাটাগরি তার মূল ক্যাটাগরির নিচে)। ক্যাটাগরিতে ক্লিক করে এডিট ও প্রোডাক্টের সিরিয়াল ঠিক করুন।</p>
