@@ -1,0 +1,176 @@
+import "server-only";
+import { db } from "./db";
+
+// কার্ট থেকে আসা একেকটা লাইন
+export type CartLineInput = {
+  productId: string;
+  colorId?: string | null;
+  sizeId?: string | null;
+  quantity: number;
+  /** আপসেল হলে মূল প্রোডাক্টের id */
+  upsellOf?: string | null;
+};
+
+export type PricedLine = {
+  productId: string;
+  name: string;
+  image: string | null;
+  color: string | null;
+  size: string | null;
+  unitPrice: number;
+  quantity: number;
+  discount: number;
+  lineTotal: number;
+  isUpsell: boolean;
+  offerNote: string | null;
+};
+
+export type Quote = {
+  lines: PricedLine[];
+  subtotal: number;
+  discount: number;
+  deliveryCharge: number;
+  total: number;
+  location: { id: string; name: string; zone: string } | null;
+  coupon: { code: string; note: string } | null;
+  couponError: string | null;
+  errors: string[];
+};
+
+export const OFFER_LABEL: Record<string, string> = {
+  NONE: "",
+  FREE_DELIVERY: "ফ্রি ডেলিভারি",
+  PERCENT: "% ছাড়",
+  FIXED: "টাকা ছাড়",
+  BUY2GET1: "২টা কিনলে ১টা ফ্রি",
+};
+
+export function offerText(type: string, value: number) {
+  if (type === "PERCENT") return `${value}% ছাড়`;
+  if (type === "FIXED") return `৳${value} ছাড়`;
+  return OFFER_LABEL[type] || "";
+}
+
+export async function quoteCart(
+  input: CartLineInput[],
+  locationId: string | null,
+  couponCode: string | null,
+): Promise<Quote> {
+  const errors: string[] = [];
+  const clean = input
+    .filter((l) => l && typeof l.productId === "string")
+    .map((l) => ({ ...l, quantity: Math.max(1, Math.min(50, Math.floor(Number(l.quantity) || 1))) }))
+    .slice(0, 30);
+
+  const ids = [...new Set(clean.flatMap((l) => [l.productId, l.upsellOf].filter(Boolean) as string[]))];
+  const products = await db.product.findMany({
+    where: { id: { in: ids }, active: true },
+    include: {
+      images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      colors: true,
+      sizes: true,
+      upsells: true,
+    },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const cartProductIds = new Set(clean.filter((l) => !l.upsellOf).map((l) => l.productId));
+
+  let freeDelivery = false;
+  const lines: PricedLine[] = [];
+  const qtyByProduct = new Map<string, number>();
+
+  for (const l of clean) {
+    const p = byId.get(l.productId);
+    if (!p) {
+      errors.push("একটি প্রোডাক্ট আর পাওয়া যাচ্ছে না, কার্ট থেকে সরানো হয়েছে");
+      continue;
+    }
+    const color = l.colorId ? p.colors.find((c) => c.id === l.colorId) : null;
+    const size = l.sizeId ? p.sizes.find((s) => s.id === l.sizeId) : null;
+    if (p.colors.length && !color) errors.push(`"${p.name}" — কালার সিলেক্ট করুন`);
+    if (p.sizes.length && !size) errors.push(`"${p.name}" — সাইজ সিলেক্ট করুন`);
+
+    const unitPrice = p.price + (size?.priceDiff ?? 0);
+    let discount = 0;
+    let offerNote: string | null = null;
+    let isUpsell = false;
+
+    if (l.upsellOf && cartProductIds.has(l.upsellOf)) {
+      const parent = byId.get(l.upsellOf);
+      const rule = parent?.upsells.find((u) => u.upsellId === p.id);
+      if (rule) {
+        isUpsell = true;
+        offerNote = offerText(rule.offerType, rule.offerValue) || null;
+        if (rule.offerType === "FREE_DELIVERY") freeDelivery = true;
+        if (rule.offerType === "PERCENT")
+          discount = Math.round((unitPrice * l.quantity * Math.min(100, rule.offerValue)) / 100);
+        if (rule.offerType === "FIXED") discount = Math.min(unitPrice * l.quantity, rule.offerValue);
+        if (rule.offerType === "BUY2GET1") discount = Math.floor(l.quantity / 3) * unitPrice;
+      }
+    }
+
+    qtyByProduct.set(p.id, (qtyByProduct.get(p.id) ?? 0) + l.quantity);
+    lines.push({
+      productId: p.id,
+      name: p.name,
+      image: color?.image || p.images[0]?.url || null,
+      color: color?.name ?? null,
+      size: size?.name ?? null,
+      unitPrice,
+      quantity: l.quantity,
+      discount,
+      lineTotal: unitPrice * l.quantity - discount,
+      isUpsell,
+      offerNote,
+    });
+  }
+
+  for (const [pid, q] of qtyByProduct) {
+    const p = byId.get(pid)!;
+    if (p.trackStock && !p.allowBackorder && p.stock < q) {
+      errors.push(p.stock <= 0 ? `"${p.name}" স্টকে নেই` : `"${p.name}" মাত্র ${p.stock}টি স্টকে আছে`);
+    }
+  }
+
+  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
+
+  // ডেলিভারি চার্জ
+  let location: Quote["location"] = null;
+  let deliveryCharge = 0;
+  if (locationId) {
+    const loc = await db.deliveryLocation.findFirst({
+      where: { id: locationId, active: true },
+      include: { zone: true },
+    });
+    if (loc) {
+      location = { id: loc.id, name: loc.name, zone: loc.zone.name };
+      deliveryCharge = loc.zone.charge;
+    }
+  }
+
+  // কুপন
+  let discount = 0;
+  let coupon: Quote["coupon"] = null;
+  let couponError: string | null = null;
+  if (couponCode?.trim()) {
+    const c = await db.coupon.findUnique({ where: { code: couponCode.trim().toUpperCase() } });
+    const now = new Date();
+    if (!c || !c.active) couponError = "কুপন কোডটি সঠিক নয়";
+    else if ((c.startsAt && c.startsAt > now) || (c.endsAt && c.endsAt < now)) couponError = "কুপনের মেয়াদ নেই";
+    else if (c.maxUses != null && c.usedCount >= c.maxUses) couponError = "কুপনটির ব্যবহার সীমা শেষ";
+    else if (subtotal < c.minOrder) couponError = `কমপক্ষে ৳${c.minOrder} অর্ডারে এই কুপন প্রযোজ্য`;
+    else {
+      if (c.type === "PERCENT") discount = Math.round((subtotal * Math.min(100, c.value)) / 100);
+      if (c.type === "FIXED") discount = Math.min(subtotal, c.value);
+      if (c.type === "FREE_DELIVERY") freeDelivery = true;
+      coupon = {
+        code: c.code,
+        note: c.type === "FREE_DELIVERY" ? "ফ্রি ডেলিভারি" : c.type === "PERCENT" ? `${c.value}% ছাড়` : `৳${c.value} ছাড়`,
+      };
+    }
+  }
+
+  if (freeDelivery) deliveryCharge = 0;
+  const total = Math.max(0, subtotal - discount + deliveryCharge);
+  return { lines, subtotal, discount, deliveryCharge, total, location, coupon, couponError, errors };
+}

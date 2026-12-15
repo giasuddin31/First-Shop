@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { taka, dateTime } from "@/lib/format";
+import Flash, { PageHeader } from "@/components/admin/Flash";
+import StatusSelect from "@/components/admin/StatusSelect";
+import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
+import { updateOrder, deleteOrder, blockFromOrder } from "@/app/actions/admin/orders";
+import { waLink } from "@/components/shop/SocialIcon";
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> };
+
+export default async function OrderDetail({ params, searchParams }: Props) {
+  const u = await requireAdmin("orders.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const o = await db.order.findUnique({ where: { id }, include: { items: true, logs: { orderBy: { createdAt: "desc" } }, landingPage: { select: { title: true } } } });
+  if (!o) notFound();
+  const [history, blocks] = await Promise.all([
+    db.order.findMany({ where: { phone: o.phone, NOT: { id: o.id } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, number: true, status: true, total: true, createdAt: true } }),
+    db.blockedEntry.findMany({ where: { OR: [{ type: "PHONE", value: o.phone }, { type: "IP", value: o.ip || "-" }] } }),
+  ]);
+  const delivered = history.filter((h) => h.status === "DELIVERED").length;
+  const bad = history.filter((h) => h.status === "CANCELLED" || h.status === "RETURNED").length;
+  const edit = can(u.permissions, "orders.edit");
+  const phoneBlocked = blocks.some((b) => b.type === "PHONE");
+  const ipBlocked = blocks.some((b) => b.type === "IP");
+
+  return (
+    <div className="max-w-6xl">
+      <PageHeader title={`অর্ডার #${o.number}`}>
+        <Link href="/admin/orders" className="btn-outline text-sm">← সব অর্ডার</Link>
+        <Link href={`/admin/orders/${o.id}/invoice`} target="_blank" className="btn-outline text-sm">ইনভয়েস প্রিন্ট</Link>
+        <a href={`tel:${o.phone}`} className="btn-outline text-sm">কল করুন</a>
+        <a href={waLink(o.phone)} target="_blank" rel="noopener noreferrer" className="btn-outline text-sm">WhatsApp</a>
+      </PageHeader>
+      <Flash sp={sp} />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-sm text-gray-500">{dateTime(o.createdAt)} · {o.source === "site" ? "ওয়েবসাইট" : `ল্যান্ডিং: ${o.landingPage?.title || o.source}`}</div>
+              <StatusSelect id={o.id} status={o.status} disabled={!edit} />
+            </div>
+            <table className="w-full text-sm">
+              <tbody>
+                {o.items.map((i) => (
+                  <tr key={i.id} className="border-b border-gray-100">
+                    <td className="py-2 pr-2">
+                      {i.image && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={i.image} alt="" className="h-12 w-12 rounded object-cover" />
+                      )}
+                    </td>
+                    <td className="py-2">
+                      <div className="font-medium">{i.name}</div>
+                      <div className="text-xs text-gray-500">{[i.color && `কালার: ${i.color}`, i.size && `সাইজ: ${i.size}`].filter(Boolean).join(" · ")}</div>
+                      {i.isUpsell && <div className="text-xs text-purple-700">আপসেল {i.offerNote ? `— ${i.offerNote}` : ""}</div>}
+                    </td>
+                    <td className="py-2 text-right">{taka(i.unitPrice)} × {i.quantity}{i.discount ? <div className="text-xs text-green-700">-{taka(i.discount)}</div> : null}</td>
+                    <td className="py-2 text-right font-semibold">{taka(i.lineTotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <dl className="ml-auto mt-3 max-w-xs space-y-1 text-sm">
+              <div className="flex justify-between"><dt>সাবটোটাল</dt><dd>{taka(o.subtotal)}</dd></div>
+              {o.discount > 0 && <div className="flex justify-between text-green-700"><dt>ছাড় {o.couponCode && `(${o.couponCode})`}</dt><dd>-{taka(o.discount)}</dd></div>}
+              <div className="flex justify-between"><dt>ডেলিভারি ({o.zone})</dt><dd>{taka(o.deliveryCharge)}</dd></div>
+              <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>COD আদায়যোগ্য</dt><dd>{taka(o.total)}</dd></div>
+            </dl>
+          </div>
+
+          <form action={updateOrder} className="card grid gap-3 p-4 sm:grid-cols-2">
+            <input type="hidden" name="id" value={o.id} />
+            <h2 className="font-semibold sm:col-span-2">কাস্টমার ও ডেলিভারি তথ্য</h2>
+            <div><label className="label">নাম</label><input name="customerName" defaultValue={o.customerName} className="input" disabled={!edit} /></div>
+            <div><label className="label">মোবাইল</label><input name="phone" defaultValue={o.phone} className="input" disabled={!edit} /></div>
+            <div className="sm:col-span-2"><label className="label">ঠিকানা</label><input name="address" defaultValue={o.address} className="input" disabled={!edit} /></div>
+            <div><label className="label">জেলা/এলাকা</label><input name="district" defaultValue={o.district} className="input" disabled={!edit} /></div>
+            <div><label className="label">কাস্টমারের নোট</label><input name="notes" defaultValue={o.notes || ""} className="input" disabled={!edit} /></div>
+            <div><label className="label">কুরিয়ার</label>
+              <input name="courierName" list="couriers" defaultValue={o.courierName || ""} className="input" disabled={!edit} placeholder="Steadfast / Pathao / RedX" />
+              <datalist id="couriers"><option value="Steadfast" /><option value="Pathao" /><option value="RedX" /><option value="Paperfly" /><option value="eCourier" /><option value="Sundarban" /></datalist>
+            </div>
+            <div><label className="label">ট্র্যাকিং/কনসাইনমেন্ট নম্বর</label><input name="trackingCode" defaultValue={o.trackingCode || ""} className="input" disabled={!edit} /></div>
+            <div className="sm:col-span-2"><label className="label">অ্যাডমিন নোট (কাস্টমার দেখবে না)</label><textarea name="adminNote" rows={2} defaultValue={o.adminNote || ""} className="input" disabled={!edit} /></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="codCollected" defaultChecked={o.codCollected} disabled={!edit} /> COD টাকা আদায় হয়েছে</label>
+            {edit && <div className="sm:col-span-2"><SubmitButton>সেভ করুন</SubmitButton></div>}
+          </form>
+        </div>
+
+        <div className="space-y-4">
+          <div className="card p-4 text-sm">
+            <h2 className="mb-2 font-semibold">ফেক অর্ডার যাচাই</h2>
+            <p>এই নম্বরে আগের অর্ডার: <b>{history.length}টি</b></p>
+            <p className="text-green-700">ডেলিভারড: {delivered}টি</p>
+            <p className={bad ? "font-semibold text-red-600" : ""}>ক্যান্সেল/রিটার্ন: {bad}টি</p>
+            <p className="mt-2 text-xs text-gray-500">IP: {o.ip || "—"}</p>
+            <p className="text-xs text-gray-500 break-all">ডিভাইস: {o.userAgent?.slice(0, 120) || "—"}</p>
+            {can(u.permissions, "blocklist.edit") && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <form action={blockFromOrder}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="type" value="PHONE" />
+                  <ConfirmSubmit className="btn-outline py-1 text-xs text-red-700">{phoneBlocked ? "ফোন ব্লকড ✓" : "ফোন ব্লক করুন"}</ConfirmSubmit></form>
+                {o.ip && <form action={blockFromOrder}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="type" value="IP" />
+                  <ConfirmSubmit className="btn-outline py-1 text-xs text-red-700">{ipBlocked ? "IP ব্লকড ✓" : "IP ব্লক করুন"}</ConfirmSubmit></form>}
+              </div>
+            )}
+            {history.length > 0 && (
+              <ul className="mt-3 space-y-1 border-t pt-2 text-xs">
+                {history.map((h) => <li key={h.id} className="flex justify-between"><Link href={`/admin/orders/${h.id}`} className="text-teal-700">#{h.number}</Link><span>{h.status}</span><span>{taka(h.total)}</span></li>)}
+              </ul>
+            )}
+          </div>
+          <div className="card p-4 text-sm">
+            <h2 className="mb-2 font-semibold">হিস্টরি</h2>
+            <ul className="space-y-2">
+              {o.logs.map((l) => <li key={l.id}><div>{l.message}</div><div className="text-xs text-gray-500">{dateTime(l.createdAt)}{l.userName ? ` · ${l.userName}` : ""}</div></li>)}
+            </ul>
+          </div>
+          {can(u.permissions, "orders.delete") && (
+            <form action={deleteOrder}><input type="hidden" name="id" value={o.id} /><ConfirmSubmit>অর্ডার ডিলিট</ConfirmSubmit></form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

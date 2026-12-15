@@ -1,0 +1,421 @@
+// ডাটাবেস স্কিমা — সব টেবিল এখানে।
+// পরিবর্তনের পর: npx prisma migrate dev --name <নাম>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── অ্যাডমিন ইউজার, রোল, সেশন ─────────────
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  // permission key-এর লিস্ট (src/lib/permissions.ts দেখুন)। "*" = ফুল অ্যাক্সেস
+  permissions String[]
+  isSystem    Boolean  @default(false)
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  roleId         String
+  role           Role      @relation(fields: [roleId], references: [id])
+  active         Boolean   @default(true)
+  totpSecret     String?
+  totpEnabled    Boolean   @default(false)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  sessions       Session[]
+  createdAt      DateTime  @default(now())
+}
+
+model Session {
+  id        String   @id // sha256(token)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // 2FA চালু থাকলে পাসওয়ার্ডের পর কোড না দেওয়া পর্যন্ত false
+  verified  Boolean  @default(true)
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  ip        String
+  email     String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
+}
+
+// ───────────── ক্যাটালগ ─────────────
+
+model Category {
+  id             String    @id @default(cuid())
+  name           String
+  slug           String    @unique
+  description    String?
+  image          String?
+  sortOrder      Int       @default(0)
+  active         Boolean   @default(true)
+  seoTitle       String?
+  seoDescription String?
+  products       Product[]
+  createdAt      DateTime  @default(now())
+}
+
+enum OfferType {
+  NONE
+  FREE_DELIVERY
+  PERCENT
+  FIXED
+  BUY2GET1
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  shortDescription String?
+  description      String? // HTML
+  price            Int // টাকা
+  compareAtPrice   Int? // কাটা দাম
+  sku              String?
+  categoryId       String?
+  category         Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // ক্যাটাগরির ভেতরে ম্যানুয়াল সিরিয়াল (ছোট সংখ্যা আগে)
+  sortOrder        Int      @default(0)
+  active           Boolean  @default(true)
+  featured         Boolean  @default(false)
+  trackStock       Boolean  @default(true)
+  stock            Int      @default(0)
+  allowBackorder   Boolean  @default(false)
+  videoUrl         String? // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
+  whatsappButton   Boolean  @default(true)
+  seoTitle         String?
+  seoDescription   String?
+  ogImage          String?
+
+  images      ProductImage[]
+  colors      ProductColor[]
+  sizes       ProductSize[]
+  upsells     ProductUpsell[]     @relation("upsellParent")
+  upsellOf    ProductUpsell[]     @relation("upsellChild")
+  suggested   ProductSuggestion[] @relation("suggestParent")
+  suggestedIn ProductSuggestion[] @relation("suggestChild")
+  landingIn   LandingProduct[]
+  orderItems  OrderItem[]
+  reviews     Review[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([categoryId, sortOrder])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+}
+
+model ProductColor {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  hex       String? // সোয়াচ রং (যেমন #ff0000)
+  swatch    String? // সোয়াচ ছবি
+  image     String? // কালার ক্লিক করলে বড় ডিসপ্লেতে যে ছবি
+  sortOrder Int     @default(0)
+}
+
+model ProductSize {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  priceDiff Int     @default(0) // এই সাইজে দাম কম/বেশি হলে
+  sortOrder Int     @default(0)
+}
+
+model ProductUpsell {
+  id         String    @id @default(cuid())
+  productId  String
+  product    Product   @relation("upsellParent", fields: [productId], references: [id], onDelete: Cascade)
+  upsellId   String
+  upsell     Product   @relation("upsellChild", fields: [upsellId], references: [id], onDelete: Cascade)
+  offerType  OfferType @default(NONE)
+  offerValue Int       @default(0)
+  sortOrder  Int       @default(0)
+
+  @@unique([productId, upsellId])
+}
+
+model ProductSuggestion {
+  id          String  @id @default(cuid())
+  productId   String
+  product     Product @relation("suggestParent", fields: [productId], references: [id], onDelete: Cascade)
+  suggestedId String
+  suggested   Product @relation("suggestChild", fields: [suggestedId], references: [id], onDelete: Cascade)
+  sortOrder   Int     @default(0)
+
+  @@unique([productId, suggestedId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  name      String
+  rating    Int      @default(5)
+  text      String
+  image     String?
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  active    Boolean  @default(true)
+  showHome  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Banner {
+  id          String   @id @default(cuid())
+  title       String?
+  subtitle    String?
+  image       String
+  mobileImage String?
+  link        String?
+  buttonText  String?
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+// ───────────── ল্যান্ডিং পেজ ─────────────
+
+model LandingPage {
+  id             String           @id @default(cuid())
+  title          String
+  slug           String           @unique
+  html           String // পেস্ট করা HTML (ভিজুয়াল এডিটরে এডিট হয়)
+  published      Boolean          @default(false)
+  seoTitle       String?
+  seoDescription String?
+  ogImage        String?
+  checkoutTitle  String?
+  products       LandingProduct[]
+  orders         Order[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model LandingProduct {
+  id            String      @id @default(cuid())
+  landingPageId String
+  landingPage   LandingPage @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sortOrder     Int         @default(0)
+  preselected   Boolean     @default(false)
+
+  @@unique([landingPageId, productId])
+}
+
+// ───────────── ডেলিভারি ─────────────
+
+model DeliveryZone {
+  id        String             @id @default(cuid())
+  name      String
+  charge    Int
+  sortOrder Int                @default(0)
+  locations DeliveryLocation[]
+}
+
+model DeliveryLocation {
+  id        String       @id @default(cuid())
+  name      String       @unique // যেমন: ঢাকা সিটি, সাভার, গাজীপুর
+  zoneId    String
+  zone      DeliveryZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  sortOrder Int          @default(0)
+  active    Boolean      @default(true)
+}
+
+// ───────────── অর্ডার ─────────────
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  number         Int         @unique @default(autoincrement())
+  publicToken    String      @unique
+  status         OrderStatus @default(PENDING)
+  customerName   String
+  phone          String
+  address        String
+  district       String
+  zone           String
+  notes          String?
+  subtotal       Int
+  discount       Int         @default(0)
+  deliveryCharge Int
+  total          Int
+  couponCode     String?
+  paymentMethod  String      @default("COD")
+  codCollected   Boolean     @default(false)
+  courierName    String?
+  trackingCode   String?
+  adminNote      String?
+  ip             String?
+  userAgent      String?
+  source         String? // "site" বা "landing:<slug>"
+  landingPageId  String?
+  landingPage    LandingPage? @relation(fields: [landingPageId], references: [id], onDelete: SetNull)
+  customerId     String?
+  customer       Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+  logs           OrderLog[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  image     String?
+  color     String?
+  size      String?
+  unitPrice Int
+  quantity  Int
+  discount  Int      @default(0)
+  lineTotal Int
+  isUpsell  Boolean  @default(false)
+  offerNote String?
+}
+
+model OrderLog {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  message   String
+  userName  String?
+  createdAt DateTime @default(now())
+}
+
+// ───────────── কাস্টমার ও অ্যাবান্ডনড ─────────────
+
+model Customer {
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String
+  address      String?
+  district     String?
+  ordersCount  Int      @default(0)
+  totalSpent   Int      @default(0)
+  orders       Order[]
+  firstOrderAt DateTime @default(now())
+  lastOrderAt  DateTime @default(now())
+}
+
+model AbandonedCheckout {
+  id        String   @id @default(cuid())
+  visitorId String   @unique
+  name      String?
+  phone     String?
+  address   String?
+  district  String?
+  cart      Json
+  total     Int      @default(0)
+  source    String?
+  recovered Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([recovered, updatedAt])
+}
+
+// ───────────── ফেক অর্ডার ব্লক ─────────────
+
+enum BlockType {
+  PHONE
+  IP
+}
+
+model BlockedEntry {
+  id        String    @id @default(cuid())
+  type      BlockType
+  value     String
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  @@unique([type, value])
+}
+
+// ───────────── কুপন ─────────────
+
+enum CouponType {
+  PERCENT
+  FIXED
+  FREE_DELIVERY
+}
+
+model Coupon {
+  id         String     @id @default(cuid())
+  code       String     @unique
+  type       CouponType
+  value      Int        @default(0)
+  minOrder   Int        @default(0)
+  maxUses    Int? // মোট কতবার ব্যবহার করা যাবে
+  usedCount  Int        @default(0)
+  active     Boolean    @default(true)
+  startsAt   DateTime?
+  endsAt     DateTime?
+  createdAt  DateTime   @default(now())
+}
+
+// ───────────── পেজ ও সেটিংস ─────────────
+
+model Page {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  content        String // HTML
+  showInFooter   Boolean  @default(true)
+  seoDescription String?
+  updatedAt      DateTime @updatedAt
+}
+
+model Setting {
+  key   String @id
+  value Json
+}

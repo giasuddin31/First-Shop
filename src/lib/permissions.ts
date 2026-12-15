@@ -1,0 +1,26 @@
+// প্রতিটা permission key — রোল তৈরির সময় এগুলো থেকে টিক দিয়ে বেছে নেওয়া যায়
+export const PERMISSIONS = {
+  "dashboard.view": "ড্যাশবোর্ড ও সেলস রিপোর্ট দেখা",
+  "orders.view": "অর্ডার দেখা",
+  "orders.edit": "অর্ডার স্ট্যাটাস/তথ্য বদলানো",
+  "orders.delete": "অর্ডার ডিলিট",
+  "products.view": "প্রোডাক্ট দেখা",
+  "products.edit": "প্রোডাক্ট অ্যাড/এডিট/ডিলিট",
+  "categories.edit": "ক্যাটাগরি ম্যানেজ",
+  "landing.edit": "ল্যান্ডিং পেজ ম্যানেজ",
+  "customers.view": "কাস্টমার ও অ্যাবান্ডনড লিস্ট দেখা",
+  "customers.export": "কাস্টমার ডেটা এক্সপোর্ট",
+  "blocklist.edit": "ফেক অর্ডার ব্লক (ফোন/IP)",
+  "coupons.edit": "কুপন ম্যানেজ",
+  "delivery.edit": "ডেলিভারি চার্জ ম্যানেজ",
+  "content.edit": "হোম ব্যানার, রিভিউ, পেজ ও ফুটার এডিট",
+  "tracking.edit": "পিক্সেল/GA4/GTM ট্র্যাকিং সেটিংস",
+  "settings.edit": "সাধারণ সেটিংস",
+  "users.manage": "ইউজার ও রোল ম্যানেজ",
+} as const;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export function can(perms: string[], p: Permission) {
+  return perms.includes("*") || perms.includes(p);
+}

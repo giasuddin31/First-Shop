@@ -1,0 +1,72 @@
+# এক কমান্ডে পুরো সাইট চালু: docker compose up -d --build
+# আগে .env ফাইলে DOMAIN, POSTGRES_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD দিন (deploy/env.production.example দেখুন)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 5s
+      retries: 20
+
+  # ডাটাবেস টেবিল আপডেট + প্রথমবার ডিফল্ট ডেটা (একবার চলে বন্ধ হয়)
+  migrate:
+    build: { context: ., target: builder }
+    environment:
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop?schema=public
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      UPLOAD_DIR: /app/uploads
+    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: { context: ., target: runner }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop?schema=public
+      SITE_URL: https://${DOMAIN}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Caddy — ফ্রি SSL (HTTPS) নিজে থেকে নেয় ও রিনিউ করে, ছবি gzip/zstd করে পাঠায়
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+
+  # প্রতিদিন রাত ৩টায় (ঢাকা সময়) ডাটাবেস + আপলোড ব্যাকআপ, ১৪ দিনের কপি রাখে
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Dhaka
+    volumes:
+      - ./backups:/backups
+      - uploads:/uploads:ro
+      - ./deploy/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "-c", "echo '0 3 * * * sh /backup.sh' | crontab - && crond -f"]
+    depends_on: [db]
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:

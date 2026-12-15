@@ -1,0 +1,107 @@
+import { db } from "./db";
+
+// সাইটের সব সেটিংস — অ্যাডমিন প্যানেল থেকে বদলানো যায়
+export const DEFAULT_SETTINGS = {
+  general: {
+    siteName: "Firas Shop",
+    tagline: "বিশ্বস্ত অনলাইন শপ",
+    logo: "",
+    favicon: "",
+    phone: "01586368113",
+    whatsapp: "01586368113",
+    email: "",
+    address: "House 83/89, Hazi Badsha Mia Road, Mintu Chattar, Matuail, Demra, Dhaka-1362",
+    mapEmbedUrl:
+      "https://www.google.com/maps?q=Mintu+Chattar,+Matuail,+Demra,+Dhaka-1362&output=embed",
+    headerButtonText: "অর্ডার করুন",
+    headerButtonLink: "/shop",
+    announcement: "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন",
+    primaryColor: "#0f766e",
+  },
+  home: {
+    showCategories: true,
+    showFeatured: true,
+    showTrust: true,
+    showReviews: true,
+    featuredTitle: "আমাদের প্রোডাক্ট",
+    trustTitle: "কেন আমাদের থেকে কিনবেন?",
+    trustItems: [
+      { title: "ক্যাশ অন ডেলিভারি", text: "পণ্য হাতে পেয়ে, দেখে তারপর টাকা দিন" },
+      { title: "দ্রুত ডেলিভারি", text: "ঢাকায় ১-২ দিন, ঢাকার বাইরে ২-৪ দিন" },
+      { title: "সহজ রিটার্ন", text: "সমস্যা থাকলে ডেলিভারির সময়েই ফেরত দিন" },
+      { title: "অরিজিনাল প্রোডাক্ট", text: "মান যাচাই করে প্যাক করা হয়" },
+    ],
+  },
+  footer: {
+    about: "আমরা মানসম্মত পণ্য ন্যায্য দামে সারা বাংলাদেশে ক্যাশ অন ডেলিভারিতে পৌঁছে দিই।",
+    copyright: "© Firas Shop. সর্বস্বত্ব সংরক্ষিত।",
+    facebook: "",
+    instagram: "",
+    youtube: "",
+    tiktok: "",
+    whatsapp: "01586368113",
+  },
+  checkout: {
+    title: "অর্ডার করতে নিচের তথ্যগুলো দিন",
+    buttonText: "অর্ডার কনফার্ম করুন",
+    note: "পণ্য হাতে পেয়ে টাকা পরিশোধ করুন (ক্যাশ অন ডেলিভারি)",
+    thankYouText: "আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই ফোন করে কনফার্ম করবেন।",
+    // একই ফোন/IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ কয়টা অর্ডার (০ = সীমা নেই)
+    maxOrdersPerPhoneDay: 3,
+    maxOrdersPerIpDay: 5,
+  },
+  tracking: {
+    fbPixelId: "",
+    fbCapiToken: "",
+    fbTestEventCode: "",
+    ga4Id: "",
+    ga4ApiSecret: "",
+    gtmId: "",
+    customHead: "",
+    customBody: "",
+  },
+  notifications: {
+    // SMS/ইমেইল — দরকার হলে পরে চালু করবেন
+    smsEnabled: false,
+    smsProvider: "custom",
+    smsApiUrl: "",
+    smsApiKey: "",
+    smsSenderId: "",
+    smsCustomerTemplate: "প্রিয় {name}, আপনার অর্ডার #{order} গ্রহণ করা হয়েছে। মোট: {total} টাকা। ধন্যবাদ!",
+    smsAdminPhone: "",
+    emailEnabled: false,
+    emailTo: "",
+    smtpHost: "",
+    smtpPort: 587,
+    smtpUser: "",
+    smtpPass: "",
+  },
+};
+
+export type Settings = typeof DEFAULT_SETTINGS;
+export type SettingKey = keyof Settings;
+
+export async function getSetting<K extends SettingKey>(key: K): Promise<Settings[K]> {
+  const row = await db.setting.findUnique({ where: { key } });
+  return { ...DEFAULT_SETTINGS[key], ...((row?.value as object) ?? {}) } as Settings[K];
+}
+
+export async function getSettings(...keys: SettingKey[]) {
+  const rows = await db.setting.findMany({ where: { key: { in: keys } } });
+  const out = {} as Partial<Settings>;
+  for (const k of keys) {
+    const r = rows.find((x) => x.key === k);
+    (out as Record<string, unknown>)[k] = { ...DEFAULT_SETTINGS[k], ...((r?.value as object) ?? {}) };
+  }
+  return out as Settings;
+}
+
+export async function saveSetting<K extends SettingKey>(key: K, value: Partial<Settings[K]>) {
+  const current = await getSetting(key);
+  const merged = { ...current, ...value };
+  await db.setting.upsert({
+    where: { key },
+    create: { key, value: merged as object },
+    update: { value: merged as object },
+  });
+}

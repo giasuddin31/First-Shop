@@ -1,0 +1,203 @@
+"use client";
+import { useState } from "react";
+import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import { saveProduct } from "@/app/actions/admin/products";
+import { SubmitButton } from "./ui";
+import { MultiImages, SingleMedia } from "./MediaInput";
+import RichText from "./RichText";
+
+type Color = { id?: string; name: string; hex?: string | null; swatch?: string | null; image?: string | null };
+type Size = { id?: string; name: string; priceDiff: number };
+type Upsell = { upsellId: string; offerType: string; offerValue: number };
+type P = {
+  id: string; name: string; slug: string; price: number; compareAtPrice: number | null; sku: string | null;
+  shortDescription: string | null; description: string | null; categoryId: string | null;
+  active: boolean; featured: boolean; trackStock: boolean; stock: number; allowBackorder: boolean;
+  videoUrl: string | null; whatsappButton: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null;
+  images: string[]; colors: Color[]; sizes: Size[]; upsells: Upsell[]; suggested: string[];
+};
+
+const OFFERS = [
+  ["NONE", "কোনো অফার নেই"], ["FREE_DELIVERY", "ফ্রি ডেলিভারি"], ["PERCENT", "% ছাড়"], ["FIXED", "নির্দিষ্ট টাকা ছাড়"], ["BUY2GET1", "Buy 2 Get 1 Free"],
+];
+
+function Section({ title, children, hint }: { title: string; children: React.ReactNode; hint?: string }) {
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold">{title}</h2>
+      {hint && <p className="mb-3 text-xs text-gray-500">{hint}</p>}
+      <div className={hint ? "" : "mt-3"}>{children}</div>
+    </section>
+  );
+}
+
+function move<T>(list: T[], i: number, d: number) {
+  const j = i + d;
+  if (j < 0 || j >= list.length) return list;
+  const n = [...list];
+  [n[i], n[j]] = [n[j], n[i]];
+  return n;
+}
+
+export default function ProductForm({ product: p, categories, allProducts }: {
+  product: P | null; categories: { id: string; name: string }[]; allProducts: { id: string; name: string; price: number }[];
+}) {
+  const [colors, setColors] = useState<Color[]>(p?.colors || []);
+  const [sizes, setSizes] = useState<Size[]>(p?.sizes || []);
+  const [upsells, setUpsells] = useState<Upsell[]>(p?.upsells || []);
+  const [suggested, setSuggested] = useState<string[]>(p?.suggested || []);
+  const [noSuggest, setNoSuggest] = useState(p ? p.suggested.length === 0 : true);
+  const [trackStock, setTrackStock] = useState(p?.trackStock ?? true);
+  const name = (id: string) => allProducts.find((x) => x.id === id)?.name || "?";
+
+  return (
+    <form action={saveProduct} className="space-y-4">
+      {p && <input type="hidden" name="id" value={p.id} />}
+      <input type="hidden" name="colors" value={JSON.stringify(colors)} />
+      <input type="hidden" name="sizes" value={JSON.stringify(sizes)} />
+      <input type="hidden" name="upsells" value={JSON.stringify(upsells)} />
+      <input type="hidden" name="suggested" value={JSON.stringify(noSuggest ? [] : suggested)} />
+
+      <Section title="মূল তথ্য">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className="label">প্রোডাক্টের নাম *</label><input name="name" required defaultValue={p?.name} className="input" /></div>
+          <div><label className="label">বিক্রয় মূল্য (৳) *</label><input name="price" type="number" min={0} required defaultValue={p?.price} className="input" /></div>
+          <div><label className="label">আগের দাম / কাটা দাম (৳)</label><input name="compareAtPrice" type="number" min={0} defaultValue={p?.compareAtPrice ?? ""} className="input" /></div>
+          <div><label className="label">ক্যাটাগরি</label>
+            <select name="categoryId" defaultValue={p?.categoryId || ""} className="input">
+              <option value="">— কোনোটি না —</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div><label className="label">SKU / কোড</label><input name="sku" defaultValue={p?.sku || ""} className="input" /></div>
+          <div className="sm:col-span-2"><label className="label">ছোট বর্ণনা (দামের নিচে দেখাবে)</label><textarea name="shortDescription" rows={2} defaultValue={p?.shortDescription || ""} className="input" /></div>
+          <div className="flex flex-wrap gap-5 text-sm sm:col-span-2">
+            <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={p?.active ?? true} /> চালু (সাইটে দেখাবে)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="featured" defaultChecked={p?.featured} /> হোমপেজে আগে দেখাও</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="whatsappButton" defaultChecked={p?.whatsappButton ?? true} /> WhatsApp অর্ডার বাটন</label>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="ছবি">
+        <MultiImages name="images" defaultValue={p?.images || []} />
+      </Section>
+
+      <Section title="বিস্তারিত বর্ণনা">
+        <RichText name="description" defaultValue={p?.description} />
+      </Section>
+
+      <Section title="ডিটেইলস ভিডিও" hint="YouTube/Facebook ভিডিওর লিংক পেস্ট করুন, অথবা MP4 আপলোড করুন">
+        <VideoField defaultValue={p?.videoUrl || ""} />
+      </Section>
+
+      <Section title="কালার ভ্যারিয়েন্ট" hint="প্রতিটা কালারের জন্য সোয়াচ (ছোট ছবি বা রং) আর বড় ছবি দিন — কাস্টমার কালারে ক্লিক করলে বড় ছবিটি দেখাবে">
+        <div className="space-y-3">
+          {colors.map((c, i) => (
+            <div key={c.id || i} className="grid items-end gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_auto_auto_auto_auto]">
+              <div><label className="label">কালারের নাম</label><input value={c.name} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="input" placeholder="যেমন: লাল" /></div>
+              <div><label className="label">রং</label><input type="color" value={c.hex || "#cccccc"} onChange={(e) => setColors(colors.map((x, k) => (k === i ? { ...x, hex: e.target.value } : x)))} className="h-10 w-14 rounded border" /></div>
+              <SingleMedia label="সোয়াচ ছবি" defaultValue={c.swatch} onChange={(v) => setColors((cs) => cs.map((x, k) => (k === i ? { ...x, swatch: v } : x)))} />
+              <SingleMedia label="বড় ছবি" defaultValue={c.image} onChange={(v) => setColors((cs) => cs.map((x, k) => (k === i ? { ...x, image: v } : x)))} />
+              <div className="flex gap-1 pb-2">
+                <button type="button" onClick={() => setColors(move(colors, i, -1))}><ArrowUp size={16} /></button>
+                <button type="button" onClick={() => setColors(move(colors, i, 1))}><ArrowDown size={16} /></button>
+                <button type="button" onClick={() => setColors(colors.filter((_, k) => k !== i))} className="text-red-600"><Trash2 size={16} /></button>
+              </div>
+            </div>
+          ))}
+          <button type="button" onClick={() => setColors([...colors, { name: "" }])} className="btn-outline text-sm"><Plus size={14} /> কালার যোগ</button>
+        </div>
+      </Section>
+
+      <Section title="সাইজ ভ্যারিয়েন্ট" hint="কোনো সাইজের দাম বেশি/কম হলে 'দাম পার্থক্য' দিন (যেমন XL = 50)">
+        <div className="space-y-2">
+          {sizes.map((s, i) => (
+            <div key={s.id || i} className="flex items-center gap-2">
+              <input value={s.name} onChange={(e) => setSizes(sizes.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className="input max-w-40" placeholder="M / L / 42" />
+              <input type="number" value={s.priceDiff} onChange={(e) => setSizes(sizes.map((x, k) => (k === i ? { ...x, priceDiff: Math.round(Number(e.target.value) || 0) } : x)))} className="input max-w-32" title="দাম পার্থক্য" />
+              <button type="button" onClick={() => setSizes(move(sizes, i, -1))}><ArrowUp size={16} /></button>
+              <button type="button" onClick={() => setSizes(move(sizes, i, 1))}><ArrowDown size={16} /></button>
+              <button type="button" onClick={() => setSizes(sizes.filter((_, k) => k !== i))} className="text-red-600"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setSizes([...sizes, { name: "", priceDiff: 0 }])} className="btn-outline text-sm"><Plus size={14} /> সাইজ যোগ</button>
+        </div>
+      </Section>
+
+      <Section title="স্টক / ইনভেন্টরি">
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" name="trackStock" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} /> স্টক হিসাব রাখুন</label>
+          {trackStock && <label className="flex items-center gap-2">স্টকে আছে <input name="stock" type="number" defaultValue={p?.stock ?? 0} className="input w-28" /></label>}
+          {trackStock && <label className="flex items-center gap-2"><input type="checkbox" name="allowBackorder" defaultChecked={p?.allowBackorder} /> স্টক শেষ হলেও অর্ডার নিন (প্রি-অর্ডার)</label>}
+        </div>
+        <p className="mt-2 text-xs text-gray-500">স্টক ০ হলে প্রোডাক্টে &quot;স্টক আউট&quot; দেখাবে এবং অর্ডার বাটন বন্ধ থাকবে। অর্ডার ক্যান্সেল/রিটার্ন করলে স্টক নিজে থেকে ফেরত যোগ হয়।</p>
+      </Section>
+
+      <Section title="আপসেল (সাথে নেওয়ার অফার)" hint="প্রোডাক্ট পেজে 'সাথে নিন' বক্সে দেখাবে। কাস্টমার নিলে নিচের অফার প্রযোজ্য হবে। Buy 2 Get 1 = ঐ প্রোডাক্ট ৩টা নিলে ১টা ফ্রি।">
+        <div className="space-y-2">
+          {upsells.map((u, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <select value={u.upsellId} onChange={(e) => setUpsells(upsells.map((x, k) => (k === i ? { ...x, upsellId: e.target.value } : x)))} className="input max-w-xs">
+                {allProducts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              <select value={u.offerType} onChange={(e) => setUpsells(upsells.map((x, k) => (k === i ? { ...x, offerType: e.target.value } : x)))} className="input max-w-48">
+                {OFFERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              {(u.offerType === "PERCENT" || u.offerType === "FIXED") && (
+                <input type="number" min={0} value={u.offerValue} onChange={(e) => setUpsells(upsells.map((x, k) => (k === i ? { ...x, offerValue: Math.round(Number(e.target.value) || 0) } : x)))} className="input w-24" placeholder={u.offerType === "PERCENT" ? "%" : "৳"} />
+              )}
+              <button type="button" onClick={() => setUpsells(upsells.filter((_, k) => k !== i))} className="text-red-600"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          {allProducts.length > 0 && <button type="button" onClick={() => setUpsells([...upsells, { upsellId: allProducts[0].id, offerType: "NONE", offerValue: 0 }])} className="btn-outline text-sm"><Plus size={14} /> আপসেল যোগ</button>}
+        </div>
+      </Section>
+
+      <Section title="সাজেস্টেড প্রোডাক্ট" hint="প্রোডাক্ট পেজের নিচে 'আপনার পছন্দ হতে পারে' অংশে দেখাবে">
+        <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={noSuggest} onChange={(e) => setNoSuggest(e.target.checked)} /> None — কোনো সাজেস্টেড প্রোডাক্ট দেখাবে না</label>
+        {!noSuggest && (
+          <div className="space-y-2">
+            {suggested.map((s, i) => (
+              <div key={s} className="flex items-center gap-2 text-sm">
+                <span className="flex-1 rounded border px-3 py-1.5">{name(s)}</span>
+                <button type="button" onClick={() => setSuggested(move(suggested, i, -1))}><ArrowUp size={16} /></button>
+                <button type="button" onClick={() => setSuggested(move(suggested, i, 1))}><ArrowDown size={16} /></button>
+                <button type="button" onClick={() => setSuggested(suggested.filter((x) => x !== s))} className="text-red-600"><Trash2 size={16} /></button>
+              </div>
+            ))}
+            <select className="input max-w-sm" value="" onChange={(e) => e.target.value && setSuggested([...suggested, e.target.value])}>
+              <option value="">+ প্রোডাক্ট যোগ করুন</option>
+              {allProducts.filter((x) => !suggested.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </div>
+        )}
+      </Section>
+
+      <Section title="SEO (গুগল ও শেয়ার)">
+        <div className="grid gap-4">
+          <div><label className="label">URL (slug)</label>
+            <div className="flex items-center gap-1 text-sm text-gray-500">/product/<input name="slug" defaultValue={p?.slug || ""} placeholder="খালি রাখলে নাম থেকে তৈরি হবে" className="input" /></div>
+          </div>
+          <div><label className="label">মেটা টাইটেল</label><input name="seoTitle" defaultValue={p?.seoTitle || ""} maxLength={70} className="input" /></div>
+          <div><label className="label">মেটা ডেসক্রিপশন</label><textarea name="seoDescription" rows={2} maxLength={170} defaultValue={p?.seoDescription || ""} className="input" /></div>
+          <SingleMedia name="ogImage" label="শেয়ার ইমেজ (Facebook-এ শেয়ার করলে যে ছবি দেখাবে)" defaultValue={p?.ogImage} />
+        </div>
+      </Section>
+
+      <div className="sticky bottom-0 -mx-4 border-t bg-white/95 p-4 backdrop-blur lg:-mx-6 lg:px-6">
+        <SubmitButton>প্রোডাক্ট সেভ করুন</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+function VideoField({ defaultValue }: { defaultValue: string }) {
+  const [v, setV] = useState(defaultValue);
+  return (
+    <div className="space-y-2">
+      <input name="videoUrl" value={v} onChange={(e) => setV(e.target.value)} className="input" placeholder="https://youtube.com/watch?v=..." />
+      <SingleMedia key={v ? "has" : "none"} accept="video/mp4,video/webm" label="অথবা ভিডিও আপলোড (সর্বোচ্চ 100MB)" defaultValue={/^\/uploads\//.test(v) ? v : ""} onChange={(x) => setV(x)} />
+    </div>
+  );
+}

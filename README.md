@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ই-কমার্স ওয়েবসাইট + অ্যাডমিন প্যানেল
 
-## Getting Started
+বাংলাদেশি ক্যাশ-অন-ডেলিভারি শপের জন্য সম্পূর্ণ ওয়েবসাইট। মালিক কোডে না ঢুকে প্রোডাক্ট, ল্যান্ডিং পেজ, অর্ডার, ট্র্যাকিং সব অ্যাডমিন প্যানেল (`/admin`) থেকে চালাতে পারবেন। স্টুডেন্টরা এই কাঠামো কপি করে নিজের ব্র্যান্ডের সাইট বানাতে পারবে।
 
-First, run the development server:
+**টেকনোলজি:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL · Prisma 7 · Docker + Caddy (ফ্রি SSL)
+
+---
+
+## কী কী আছে
+
+**কাস্টমারের দিক**
+- হোম (ব্যানার স্লাইডার, ক্যাটাগরি, প্রোডাক্ট গ্রিড, ট্রাস্ট সেকশন, রিভিউ) — মোবাইল-ফার্স্ট
+- ক্যাটাগরি পেজ (অ্যাডমিনের ঠিক করা ম্যানুয়াল সিরিয়াল), সার্চ ও দাম/ক্যাটাগরি ফিল্টার
+- প্রোডাক্ট পেজ: ছবির পাশে **Add to Cart + Order Now**, কালার সোয়াচ (ক্লিক করলে বড় ছবি বদলায়), সাইজ, আপসেল অফার (ফ্রি ডেলিভারি / % ছাড় / টাকা ছাড় / Buy 2 Get 1), নিচে বিস্তারিত + ভিডিও + গ্যালারি + সাজেস্টেড প্রোডাক্ট, WhatsApp অর্ডার বাটন
+- **একটাই ফিক্সড চেকআউট** (নাম, ফোন, জেলা, ঠিকানা, নোট) — জেলা অনুযায়ী ডেলিভারি চার্জ অটো, কুপন, ক্যাশ অন ডেলিভারি
+- থ্যাংক-ইউ পেজ (অর্ডার সামারি + Purchase ইভেন্ট)
+- ল্যান্ডিং পেজ `/lp/<নাম>` — পেস্ট করা HTML ডিজাইন + নিচে একই চেকআউট
+- About/Contact (গুগল ম্যাপ সহ), Privacy Policy, Terms, Customer Data Protection, Return & Refund
+- SEO: মেটা টাইটেল/ডেসক্রিপশন, শেয়ার ইমেজ, `sitemap.xml`, `robots.txt`, Product schema
+
+**অ্যাডমিন প্যানেল (`/admin`)**
+- ড্যাশবোর্ড: তারিখ অনুযায়ী বিক্রি, প্রোডাক্ট-ভিত্তিক সেল, স্ট্যাটাস, শীর্ষ জেলা, স্টক কম
+- অর্ডার: স্ট্যাটাস (পেন্ডিং/কনফার্ম/কুরিয়ারে/ডেলিভারড/ক্যান্সেল/রিটার্ন), একসাথে স্ট্যাটাস বদল, ইনভয়েস প্রিন্ট, কুরিয়ার ও ট্র্যাকিং নম্বর, COD আদায়, কুরিয়ার বাল্ক-আপলোডের CSV, একই নম্বরের আগের অর্ডার/ক্যান্সেল হিসাব (ফেক যাচাই), এক ক্লিকে ফোন/IP ব্লক
+- প্রোডাক্ট: একাধিক ছবি, ভিডিও, কালার (সোয়াচ + বড় ছবি), সাইজ (দাম পার্থক্য সহ), স্টক, আপসেল + অফার, সাজেস্টেড (None সহ), SEO
+- ক্যাটাগরি: ক্রম ঠিক করা + প্রতিটা ক্যাটাগরির ভেতরে প্রোডাক্টের ম্যানুয়াল সিরিয়াল (টেনে বা তীর দিয়ে)
+- ল্যান্ডিং পেজ: HTML পেস্ট → **ভিজুয়াল এডিটর** (লেখায় ক্লিক করে টাইপ, ছবি বদল, লিংক/রং/সাইজ, কপি/ডিলিট, মোবাইল প্রিভিউ), প্রোডাক্ট লিস্ট, পাবলিশ
+- কাস্টমার লিস্ট + জেলা অনুযায়ী + CSV এক্সপোর্ট, অ্যাবান্ডনড চেকআউট লিস্ট + এক্সপোর্ট
+- ফেক অর্ডার ব্লক (মোবাইল + IP), দিনে একই নম্বর/IP থেকে সর্বোচ্চ অর্ডার সীমা, বট-ফাঁদ
+- কুপন, ডেলিভারি জোন/জেলা চার্জ, হোম ব্যানার/রিভিউ, পেজ ও ফুটার (সোশ্যাল আইকন)
+- ট্র্যাকিং: Facebook Pixel + Conversions API, GA4 (+ সার্ভার Purchase), GTM, কাস্টম কোড
+- SMS/ইমেইল নোটিফিকেশন (ডিফল্ট বন্ধ)
+- ইউজার ও রোল — প্রতিটা কাজের জন্য আলাদা টিক-বক্স পারমিশন; 2FA (Google Authenticator), শক্তিশালী পাসওয়ার্ড, ৫ বার ভুলে অ্যাকাউন্ট লক, IP-ভিত্তিক লগইন সীমা
+
+**ডিফল্ট ডেলিভারি চার্জ:** ঢাকা সিটি ৳৭০ · সাভার/গাজীপুর/নারায়ণগঞ্জ/নরসিংদী ৳১০০ · বাকি ৬০ জেলা ৳১২০ (অ্যাডমিন > ডেলিভারি চার্জ থেকে বদলানো যায়)
+
+---
+
+## ট্র্যাকিং কীভাবে কাজ করে
+
+| ইভেন্ট | কখন | কোথা থেকে |
+|---|---|---|
+| PageView | প্রতিটা পেজ | ব্রাউজার + সার্ভার |
+| ViewContent | প্রোডাক্ট/ক্যাটাগরি/ল্যান্ডিং দেখা | ব্রাউজার + সার্ভার |
+| AddToCart | কার্টে যোগ / Order Now | ব্রাউজার + সার্ভার |
+| InitiateCheckout | চেকআউট খোলা | ব্রাউজার + সার্ভার |
+| Purchase | অর্ডার সম্পন্ন | সার্ভার (অর্ডারের সাথে সাথে) + থ্যাংক-ইউ পেজে ব্রাউজার |
+| AddPaymentInfo | অনলাইন পেমেন্ট যোগ হলে | (এখন COD, তাই বন্ধ) |
+
+ব্রাউজার আর সার্ভার একই `event_id` পাঠায়, তাই Facebook একটাই গোনে। ফোন/নাম SHA-256 hash করে পাঠানো হয়। GTM-এর dataLayer-এ GA4 ecommerce ইভেন্টও যায়।
+
+---
+
+## লোকাল কম্পিউটারে চালানো (ডেভেলপারদের জন্য)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Node 22 আর PostgreSQL লাগবে
+cp .env.example .env          # DATABASE_URL ঠিক করুন
+npm install
+npx prisma migrate dev
+SEED_DEMO=1 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=YourPass12345 npm run db:seed
+npm run dev                   # http://localhost:3000  ·  অ্যাডমিন: /admin
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`SEED_DEMO=1` দিলে কয়েকটা ডেমো প্রোডাক্ট/রিভিউ/কুপন যোগ হয় (পরে অ্যাডমিন থেকে মুছে দিন)।
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## সার্ভারে লাইভ করা (VPS + Docker)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+১. একটা Ubuntu VPS নিন (২GB RAM যথেষ্ট) ও তাতে Docker ইনস্টল করুন।
+২. ডোমেইনের DNS-এ `A` রেকর্ড (`@` ও `www`) সার্ভারের IP-তে দিন।
+৩. সার্ভারে কোড আনুন, তারপর:
 
-## Learn More
+```bash
+cp deploy/env.production.example .env   # DOMAIN, পাসওয়ার্ড ইত্যাদি বদলান
+docker compose up -d --build
+```
 
-To learn more about Next.js, take a look at the following resources:
+এতেই ডাটাবেস, সাইট, ফ্রি SSL (HTTPS, অটো রিনিউ) আর প্রতিদিন রাত ৩টার অটো ব্যাকআপ (`./backups`, ১৪ দিন রাখে) চালু হয়ে যাবে। প্রথমবার `ADMIN_EMAIL` / `ADMIN_PASSWORD` দিয়ে `/admin` এ লগইন করে পাসওয়ার্ড বদলান ও 2FA চালু করুন।
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**ফায়ারওয়াল:** `ufw allow 22,80,443/tcp && ufw enable` — বাকি সব পোর্ট বন্ধ থাকবে (ডাটাবেস বাইরে থেকে দেখা যায় না)।
+**আপডেট:** `git pull && docker compose up -d --build`
+**ব্যাকআপ থেকে ফেরত আনা:** `docker compose exec -T db pg_restore -U shop -d shop --clean < backups/db_<তারিখ>.dump`
+**CDN (ঐচ্ছিক):** ডোমেইন Cloudflare-এ রাখলে ছবি/ফাইল আরও দ্রুত লোড হবে ও বাড়তি ফায়ারওয়াল পাবেন (SSL মোড: Full strict)।
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## ফোল্ডার গাইড (স্টুডেন্টদের জন্য)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+prisma/schema.prisma        ডাটাবেস টেবিল
+prisma/seed.ts              প্রথম ডেটা (রোল, জেলা, পেজ)
+prisma/seed-pages.ts        About ও পলিসি পেজের লেখা
+src/app/(shop)/             কাস্টমারের পেজগুলো
+src/app/(landing)/lp/       ল্যান্ডিং পেজ
+src/app/admin/              অ্যাডমিন প্যানেল
+src/app/actions/            ফর্ম সেভ করার সার্ভার কোড (checkout.ts = অর্ডার)
+src/lib/pricing.ts          দাম, আপসেল অফার, কুপন, ডেলিভারি চার্জের হিসাব
+src/lib/capi.ts             Facebook Conversions API / GA4 সার্ভার ইভেন্ট
+src/lib/track-client.ts     ব্রাউজার পিক্সেল ইভেন্ট
+src/lib/permissions.ts      রোল পারমিশনের তালিকা
+src/lib/settings.ts         সব সেটিংসের ডিফল্ট মান
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+নিজের ব্র্যান্ডের জন্য: অ্যাডমিন > সেটিংস থেকে নাম, লোগো, কালার, ফোন বদলান; পেজ ও ফুটার থেকে লেখা বদলান — কোড ছোঁয়ার দরকার নেই।

@@ -1,0 +1,114 @@
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
+import { getSetting } from "@/lib/settings";
+import Flash, { PageHeader } from "@/components/admin/Flash";
+import SortableList from "@/components/admin/SortableList";
+import { SingleMedia } from "@/components/admin/MediaInput";
+import TrustItems from "@/components/admin/TrustItems";
+import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
+import { saveSettingsForm } from "@/app/actions/admin/settings";
+import { saveBanner, deleteBanner, reorderBanners, saveReview, deleteReview, reorderReviews } from "@/app/actions/admin/content";
+
+export const metadata = { title: "হোমপেজ কনটেন্ট" };
+
+type B = { id?: string; image?: string; mobileImage?: string | null; title?: string | null; subtitle?: string | null; link?: string | null; buttonText?: string | null; active?: boolean };
+function BannerForm({ b }: { b?: B }) {
+  return (
+    <form action={saveBanner} className="grid gap-3 sm:grid-cols-2">
+      {b?.id && <input type="hidden" name="id" value={b.id} />}
+      <SingleMedia name="image" label="ব্যানার ছবি (ডেস্কটপ, ১৬:৫ অনুপাত ভালো)" defaultValue={b?.image} />
+      <SingleMedia name="mobileImage" label="মোবাইলের ছবি (ঐচ্ছিক)" defaultValue={b?.mobileImage} />
+      <input name="title" defaultValue={b?.title || ""} placeholder="শিরোনাম (ঐচ্ছিক)" className="input" />
+      <input name="subtitle" defaultValue={b?.subtitle || ""} placeholder="ছোট লেখা (ঐচ্ছিক)" className="input" />
+      <input name="buttonText" defaultValue={b?.buttonText || ""} placeholder="বাটনের লেখা (ঐচ্ছিক)" className="input" />
+      <input name="link" defaultValue={b?.link || ""} placeholder="লিংক, যেমন /product/... বা /lp/..." className="input" />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={b?.active ?? true} /> চালু</label>
+      <div><SubmitButton className="btn-primary text-sm">{b?.id ? "আপডেট" : "ব্যানার যোগ করুন"}</SubmitButton></div>
+    </form>
+  );
+}
+
+export default async function Content({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireAdmin("content.edit");
+  const sp = await searchParams;
+  const [home, banners, reviews, products] = await Promise.all([
+    getSetting("home"),
+    db.banner.findMany({ orderBy: { sortOrder: "asc" } }),
+    db.review.findMany({ orderBy: { sortOrder: "asc" }, include: { product: { select: { name: true } } } }),
+    db.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+  return (
+    <div className="max-w-5xl space-y-6">
+      <PageHeader title="হোমপেজ কনটেন্ট" />
+      <Flash sp={sp} />
+      <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">হোমপেজের চূড়ান্ত ডিজাইন আপনার রেফারেন্স অনুযায়ী সেট করা হবে। তখনো এই ব্যানার, রিভিউ ও সেকশনগুলো এখান থেকেই বদলানো যাবে।</p>
+
+      <section className="card p-5">
+        <h2 className="mb-3 text-lg font-semibold">হিরো ব্যানার</h2>
+        <SortableList
+          items={banners.map((b) => ({
+            id: b.id, image: b.image,
+            label: (
+              <details>
+                <summary className="cursor-pointer text-sm">{b.title || "(শিরোনাম নেই)"} {!b.active && <span className="text-gray-400">· বন্ধ</span>}</summary>
+                <div className="mt-3"><BannerForm b={b} /></div>
+                <form action={deleteBanner} className="mt-2"><input type="hidden" name="id" value={b.id} /><ConfirmSubmit className="text-xs text-red-600">ডিলিট</ConfirmSubmit></form>
+              </details>
+            ),
+          }))}
+          onSave={reorderBanners}
+        />
+        <div className="mt-4 rounded-lg border border-dashed p-4"><BannerForm /></div>
+      </section>
+
+      <form action={saveSettingsForm} className="card space-y-3 p-5">
+        <input type="hidden" name="_key" value="home" />
+        <input type="hidden" name="_back" value="/admin/content" />
+        <h2 className="text-lg font-semibold">হোমপেজের সেকশন</h2>
+        {[["showCategories", "ক্যাটাগরি সেকশন"], ["showFeatured", "প্রোডাক্ট গ্রিড"], ["showTrust", "কেন আমরা / ট্রাস্ট সেকশন"], ["showReviews", "রিভিউ সেকশন"]].map(([k, l]) => (
+          <label key={k} className="flex items-center gap-2 text-sm"><input type="hidden" name={`_has_${k}`} value="1" /><input type="checkbox" name={k} defaultChecked={home[k as keyof typeof home] as boolean} /> {l} দেখাও</label>
+        ))}
+        <div><label className="label">প্রোডাক্ট গ্রিডের শিরোনাম</label><input name="featuredTitle" defaultValue={home.featuredTitle} className="input" /></div>
+        <div><label className="label">ট্রাস্ট সেকশনের শিরোনাম</label><input name="trustTitle" defaultValue={home.trustTitle} className="input" /></div>
+        <div><label className="label">ট্রাস্ট পয়েন্টগুলো</label><TrustItems name="trustItems" defaultValue={home.trustItems} /></div>
+        <SubmitButton>সেভ করুন</SubmitButton>
+      </form>
+
+      <section id="reviews" className="card p-5">
+        <h2 className="mb-3 text-lg font-semibold">কাস্টমার রিভিউ</h2>
+        <SortableList
+          items={reviews.map((r) => ({
+            id: r.id, image: r.image,
+            label: (
+              <details>
+                <summary className="cursor-pointer text-sm"><b>{r.name}</b> — {"★".repeat(r.rating)} <span className="text-gray-500">{r.text.slice(0, 60)}</span> {!r.active && "· বন্ধ"}</summary>
+                <ReviewForm r={r} products={products} />
+                <form action={deleteReview} className="mt-2"><input type="hidden" name="id" value={r.id} /><ConfirmSubmit className="text-xs text-red-600">ডিলিট</ConfirmSubmit></form>
+              </details>
+            ),
+          }))}
+          onSave={reorderReviews}
+        />
+        <div className="mt-4 rounded-lg border border-dashed p-4"><ReviewForm products={products} /></div>
+      </section>
+    </div>
+  );
+}
+
+function ReviewForm({ r, products }: { r?: { id: string; name: string; text: string; rating: number; image: string | null; productId: string | null; active: boolean; showHome: boolean }; products: { id: string; name: string }[] }) {
+  return (
+    <form action={saveReview} className="mt-3 grid gap-3 sm:grid-cols-2">
+      {r && <input type="hidden" name="id" value={r.id} />}
+      <input name="name" defaultValue={r?.name} placeholder="কাস্টমারের নাম" required className="input" />
+      <select name="rating" defaultValue={r?.rating ?? 5} className="input">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)}</option>)}</select>
+      <textarea name="text" defaultValue={r?.text} placeholder="রিভিউ" required rows={2} className="input sm:col-span-2" />
+      <select name="productId" defaultValue={r?.productId || ""} className="input"><option value="">কোনো প্রোডাক্টের সাথে নয়</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <SingleMedia name="image" label="স্ক্রিনশট/ছবি (ঐচ্ছিক)" defaultValue={r?.image} />
+      <div className="flex gap-4 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={r?.active ?? true} /> চালু</label>
+        <label className="flex items-center gap-2"><input type="checkbox" name="showHome" defaultChecked={r?.showHome ?? true} /> হোমপেজে দেখাও</label>
+      </div>
+      <div><SubmitButton className="btn-primary text-sm">{r ? "আপডেট" : "রিভিউ যোগ করুন"}</SubmitButton></div>
+    </form>
+  );
+}

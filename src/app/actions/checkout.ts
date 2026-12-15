@@ -1,0 +1,178 @@
+"use server";
+import crypto from "node:crypto";
+import { cookies } from "next/headers";
+import { after } from "next/server";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { quoteCart, type CartLineInput, type Quote } from "@/lib/pricing";
+import { normalizePhone } from "@/lib/format";
+import { clientInfo } from "@/lib/request";
+import { getSettings } from "@/lib/settings";
+import { sendServerEvent, trackingContext } from "@/lib/capi";
+import { notifyNewOrder } from "@/lib/notify";
+
+const lineSchema = z.object({
+  productId: z.string().max(40),
+  colorId: z.string().max(40).nullish(),
+  sizeId: z.string().max(40).nullish(),
+  quantity: z.number().int().min(1).max(50),
+  upsellOf: z.string().max(40).nullish(),
+});
+const linesSchema = z.array(lineSchema).max(30);
+
+export async function getQuote(lines: CartLineInput[], locationId: string | null, coupon: string | null): Promise<Quote> {
+  const parsed = linesSchema.safeParse(lines);
+  return quoteCart(parsed.success ? parsed.data : [], locationId, coupon?.slice(0, 40) ?? null);
+}
+
+/** চেকআউট ফর্মে ফোন নম্বর দিলেই অ্যাবান্ডনড লিস্টে সেভ — অর্ডার করলে "recovered" হয়ে যায় */
+export async function saveAbandoned(data: {
+  name?: string; phone?: string; address?: string; district?: string; lines: CartLineInput[]; total: number; source?: string;
+}) {
+  const jar = await cookies();
+  const vid = jar.get("vid")?.value;
+  if (!vid || vid.length > 80) return;
+  const phone = normalizePhone(data.phone || "");
+  if (!phone) return;
+  const lines = linesSchema.safeParse(data.lines);
+  if (!lines.success || !lines.data.length) return;
+  const products = await db.product.findMany({ where: { id: { in: lines.data.map((l) => l.productId) } }, select: { id: true, name: true } });
+  const cart = lines.data.map((l) => ({ ...l, name: products.find((p) => p.id === l.productId)?.name || "?" }));
+  const row = {
+    name: data.name?.slice(0, 100) || null,
+    phone,
+    address: data.address?.slice(0, 300) || null,
+    district: data.district?.slice(0, 60) || null,
+    cart,
+    total: Math.max(0, Math.round(Number(data.total) || 0)),
+    source: data.source?.slice(0, 100) || null,
+    recovered: false,
+  };
+  await db.abandonedCheckout.upsert({ where: { visitorId: vid }, create: { visitorId: vid, ...row }, update: row });
+}
+
+const orderSchema = z.object({
+  name: z.string().trim().min(2, "নাম লিখুন").max(100),
+  phone: z.string().trim().max(20),
+  address: z.string().trim().min(5, "পূর্ণ ঠিকানা লিখুন").max(300),
+  locationId: z.string().min(1, "জেলা/এলাকা সিলেক্ট করুন").max(40),
+  notes: z.string().trim().max(500).optional(),
+  coupon: z.string().trim().max(40).optional(),
+  website: z.string().max(0).optional(), // honeypot — বট ধরার জন্য লুকানো ঘর
+  lines: linesSchema.min(1, "কার্ট খালি"),
+  landingSlug: z.string().max(100).optional(),
+});
+
+export type PlaceOrderResult = { ok: true; token: string } | { ok: false; error: string };
+
+export async function placeOrder(input: z.input<typeof orderSchema>): Promise<PlaceOrderResult> {
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়" };
+  const d = parsed.data;
+  const phone = normalizePhone(d.phone);
+  if (!phone) return { ok: false, error: "সঠিক মোবাইল নম্বর দিন (যেমন 01XXXXXXXXX)" };
+
+  const { ip, userAgent } = await clientInfo();
+  const { general, checkout } = await getSettings("general", "checkout");
+  const blockedMsg = `দুঃখিত, এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে কল করুন ${general.phone}`;
+
+  // ফেক অর্ডার ব্লক — ফোন ও IP
+  const blocked = await db.blockedEntry.findFirst({
+    where: { OR: [{ type: "PHONE", value: phone }, { type: "IP", value: ip }] },
+  });
+  if (blocked) return { ok: false, error: blockedMsg };
+
+  // একই নম্বর/IP থেকে অতিরিক্ত অর্ডার ঠেকানো
+  const since = new Date(Date.now() - 864e5);
+  const [byPhone, byIp] = await Promise.all([
+    checkout.maxOrdersPerPhoneDay > 0 ? db.order.count({ where: { phone, createdAt: { gte: since } } }) : 0,
+    checkout.maxOrdersPerIpDay > 0 ? db.order.count({ where: { ip, createdAt: { gte: since } } }) : 0,
+  ]);
+  if ((checkout.maxOrdersPerPhoneDay > 0 && byPhone >= checkout.maxOrdersPerPhoneDay) || (checkout.maxOrdersPerIpDay > 0 && byIp >= checkout.maxOrdersPerIpDay))
+    return { ok: false, error: `আপনি ইতিমধ্যে অর্ডার করেছেন। নতুন অর্ডারের জন্য কল করুন ${general.phone}` };
+
+  const q = await quoteCart(d.lines, d.locationId, d.coupon || null);
+  if (q.errors.length) return { ok: false, error: q.errors[0] };
+  if (!q.lines.length) return { ok: false, error: "কার্ট খালি" };
+  if (!q.location) return { ok: false, error: "জেলা/এলাকা সিলেক্ট করুন" };
+  if (d.coupon && q.couponError) return { ok: false, error: q.couponError };
+
+  const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true } }) : null;
+  const token = crypto.randomBytes(16).toString("base64url");
+  const jar = await cookies();
+  const vid = jar.get("vid")?.value;
+
+  let order;
+  try {
+    order = await db.$transaction(async (tx) => {
+      // স্টক কমানো (স্টক ট্র্যাক করা প্রোডাক্টে)
+      const qty = new Map<string, number>();
+      for (const l of q.lines) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
+      for (const [pid, n] of qty) {
+        const p = await tx.product.findUnique({ where: { id: pid }, select: { trackStock: true, allowBackorder: true, stock: true, name: true } });
+        if (!p?.trackStock) continue;
+        if (!p.allowBackorder && p.stock < n) throw new Error(`"${p.name}" পর্যাপ্ত স্টকে নেই`);
+        await tx.product.update({ where: { id: pid }, data: { stock: { decrement: n } } });
+      }
+      if (q.coupon) await tx.coupon.update({ where: { code: q.coupon.code }, data: { usedCount: { increment: 1 } } });
+
+      const customer = await tx.customer.upsert({
+        where: { phone },
+        create: { phone, name: d.name, address: d.address, district: q.location!.name, ordersCount: 1, totalSpent: q.total },
+        update: { name: d.name, address: d.address, district: q.location!.name, ordersCount: { increment: 1 }, totalSpent: { increment: q.total }, lastOrderAt: new Date() },
+      });
+
+      const o = await tx.order.create({
+        data: {
+          publicToken: token,
+          customerName: d.name,
+          phone,
+          address: d.address,
+          district: q.location!.name,
+          zone: q.location!.zone,
+          notes: d.notes || null,
+          subtotal: q.subtotal,
+          discount: q.discount,
+          deliveryCharge: q.deliveryCharge,
+          total: q.total,
+          couponCode: q.coupon?.code ?? null,
+          ip,
+          userAgent: userAgent.slice(0, 300),
+          source: d.landingSlug ? `landing:${d.landingSlug}` : "site",
+          landingPageId: landing?.id ?? null,
+          customerId: customer.id,
+          items: { create: q.lines.map((l) => ({ ...l })) },
+          logs: { create: { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
+        },
+        include: { items: true },
+      });
+      if (vid) await tx.abandonedCheckout.updateMany({ where: { visitorId: vid }, data: { recovered: true } });
+      await tx.abandonedCheckout.updateMany({ where: { phone, recovered: false }, data: { recovered: true } });
+      return o;
+    });
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "অর্ডার সম্পন্ন করা যায়নি, আবার চেষ্টা করুন" };
+  }
+
+  const ctx = await trackingContext();
+  const url = (process.env.SITE_URL || "") + `/thank-you/${token}`;
+  after(async () => {
+    await sendServerEvent(
+      {
+        name: "Purchase",
+        eventId: `purchase-${order.id}`,
+        url,
+        value: order.total,
+        orderId: String(order.number),
+        contentIds: order.items.map((i) => i.productId!).filter(Boolean),
+        contents: order.items.map((i) => ({ id: i.productId || i.name, quantity: i.quantity, item_price: i.unitPrice })),
+        numItems: order.items.reduce((s, i) => s + i.quantity, 0),
+        user: { phone, name: d.name, district: order.district },
+      },
+      ctx,
+    );
+    await notifyNewOrder(order);
+  });
+
+  return { ok: true, token };
+}
