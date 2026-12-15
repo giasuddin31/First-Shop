@@ -80,6 +80,22 @@ export default async function Content({ searchParams }: { searchParams: Promise<
         <div><label className="label">প্রোডাক্ট গ্রিডের শিরোনাম</label><input name="featuredTitle" defaultValue={home.featuredTitle} className="input" /></div>
         <div><label className="label">ট্রাস্ট সেকশনের শিরোনাম</label><input name="trustTitle" defaultValue={home.trustTitle} className="input" /></div>
         <div><label className="label">ট্রাস্ট পয়েন্টগুলো</label><TrustItems name="trustItems" defaultValue={home.trustItems} /></div>
+        <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
+          <legend className="px-1 font-semibold">মালিক / CEO-র ছবি ও নাম</legend>
+          <label className="flex items-center gap-2 text-sm"><input type="hidden" name="_has_showOwner" value="1" /><input type="checkbox" name="showOwner" defaultChecked={home.showOwner} /> হোমপেজ ও &quot;আমাদের সম্পর্কে&quot; পেজে দেখাও</label>
+          <div><label className="label">হোমপেজে কোথায়</label>
+            <select name="ownerPosition" defaultValue={home.ownerPosition} className="input">
+              <option value="bottom">নিচে — ফুটারের ঠিক উপরে</option>
+              <option value="top">উপরে — ব্যানারের নিচে</option>
+            </select>
+          </div>
+          <SingleMedia name="ownerPhoto" label="ছবি (লম্বা ছবি ভালো দেখায়)" defaultValue={home.ownerPhoto} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><label className="label">নাম</label><input name="ownerName" defaultValue={home.ownerName} maxLength={80} className="input" /></div>
+            <div><label className="label">পদবি</label><input name="ownerTitle" defaultValue={home.ownerTitle} maxLength={80} className="input" /></div>
+          </div>
+          <div><label className="label">ছোট বার্তা (খালি রাখলে দেখাবে না)</label><textarea name="ownerMessage" defaultValue={home.ownerMessage} rows={3} maxLength={400} className="input" /></div>
+        </fieldset>
         <SubmitButton>সেভ করুন</SubmitButton>
       </form>
 

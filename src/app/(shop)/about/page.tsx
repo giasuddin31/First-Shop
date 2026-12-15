@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { MapPin, Phone } from "lucide-react";
 import { SocialIcon, waLink } from "@/components/shop/SocialIcon";
+import OwnerCard from "@/components/shop/OwnerCard";
 
 export async function generateMetadata() {
   const p = await db.page.findUnique({ where: { slug: "about" } });
@@ -9,11 +10,12 @@ export async function generateMetadata() {
 }
 
 export default async function About() {
-  const [page, g] = await Promise.all([db.page.findUnique({ where: { slug: "about" } }), getSetting("general")]);
+  const [page, g, home] = await Promise.all([db.page.findUnique({ where: { slug: "about" } }), getSetting("general"), getSetting("home")]);
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
       <h1 className="mb-6 text-3xl font-bold">{page?.title || "আমাদের সম্পর্কে"}</h1>
       {page && <div className="prose-content" dangerouslySetInnerHTML={{ __html: page.content }} />}
+      {home.showOwner && <OwnerCard o={home} className="mt-10" />}
 
       <section id="contact" className="mt-12 scroll-mt-24">
         <h2 className="mb-5 text-2xl font-bold">যোগাযোগ</h2>

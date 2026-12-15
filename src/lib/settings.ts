@@ -37,6 +37,13 @@ export const DEFAULT_SETTINGS = {
       { title: "সহজ রিটার্ন", text: "সমস্যা থাকলে ডেলিভারির সময়েই ফেরত দিন" },
       { title: "অরিজিনাল প্রোডাক্ট", text: "মান যাচাই করে প্যাক করা হয়" },
     ],
+    // মালিক / CEO-র ছবি ও নাম — হোমপেজে (ফুটারের উপরে বা উপরের দিকে) আর "আমাদের সম্পর্কে" পেজে
+    showOwner: true,
+    ownerPosition: "bottom", // "bottom" = ফুটারের ঠিক উপরে, "top" = ব্যানারের নিচে
+    ownerPhoto: "/brand/owner.webp",
+    ownerName: "Gias Uddin",
+    ownerTitle: "CEO, Nitto Songsar",
+    ownerMessage: "মানসম্মত পণ্য ন্যায্য দামে আপনার ঘরে পৌঁছে দেওয়াই আমাদের লক্ষ্য। যেকোনো প্রয়োজনে সরাসরি আমাদের সাথে যোগাযোগ করুন।",
   },
   inventory: {
     lowStock: 5, // এর সমান বা কম হলে "স্টক কম" (প্রোডাক্টে আলাদা সংখ্যা দেওয়া যায়)

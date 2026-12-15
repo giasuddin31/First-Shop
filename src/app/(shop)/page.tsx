@@ -6,6 +6,7 @@ import { WithSidebar } from "@/components/shop/CategorySidebar";
 import { BannerCards, CategoryTiles } from "@/components/shop/HomeRows";
 import ProductCard from "@/components/shop/ProductCard";
 import HeroSlider from "@/components/shop/HeroSlider";
+import OwnerCard from "@/components/shop/OwnerCard";
 import { BadgeCheck, Truck, RotateCcw, Wallet, Star } from "lucide-react";
 
 const TRUST_ICONS = [Wallet, Truck, RotateCcw, BadgeCheck];
@@ -46,6 +47,7 @@ export default async function Home() {
       )}
 
       {cards.length > 0 && <div className={`${box} pt-6`}><BannerCards cards={cards} /></div>}
+      {home.showOwner && home.ownerPosition === "top" && <div className={`${box} pt-8`}><OwnerCard o={home} /></div>}
 
       {home.showCategories && cats.length > 0 && (
         <div className={`${box} pt-8`}><CategoryTiles cats={cats} /></div>
@@ -104,6 +106,7 @@ export default async function Home() {
           </div>
         </section>
       )}
+      {home.showOwner && home.ownerPosition !== "top" && <div className={`${box} pt-16`}><OwnerCard o={home} /></div>}
     </div>
   );
   return side ? <WithSidebar tree={tree}>{content}</WithSidebar> : content;
