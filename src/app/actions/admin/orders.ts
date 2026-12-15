@@ -5,35 +5,10 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { normalizePhone, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus } from "@/generated/prisma/client";
+import { changeStatus } from "@/lib/orders";
 
 const STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
 const INACTIVE: OrderStatus[] = ["CANCELLED", "RETURNED"];
-
-async function changeStatus(id: string, status: OrderStatus, userName: string) {
-  await db.$transaction(async (tx) => {
-    const o = await tx.order.findUnique({ where: { id }, include: { items: true } });
-    if (!o || o.status === status) return;
-    const wasActive = !INACTIVE.includes(o.status);
-    const nowActive = !INACTIVE.includes(status);
-    // ক্যান্সেল/রিটার্নে স্টক ফেরত, আবার চালু করলে স্টক কমবে
-    if (wasActive !== nowActive) {
-      for (const i of o.items) {
-        if (!i.productId) continue;
-        const p = await tx.product.findUnique({ where: { id: i.productId }, select: { trackStock: true } });
-        if (!p?.trackStock) continue;
-        await tx.product.update({ where: { id: i.productId }, data: { stock: nowActive ? { decrement: i.quantity } : { increment: i.quantity } } });
-      }
-    }
-    await tx.order.update({
-      where: { id },
-      data: {
-        status,
-        codCollected: status === "DELIVERED" ? true : o.codCollected,
-        logs: { create: { message: `স্ট্যাটাস: ${STATUS_LABEL[o.status]} → ${STATUS_LABEL[status]}`, userName } },
-      },
-    });
-  });
-}
 
 export async function setOrderStatus(form: FormData) {
   const u = await requireAdmin("orders.edit");

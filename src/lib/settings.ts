@@ -60,6 +60,24 @@ export const DEFAULT_SETTINGS = {
     customHead: "",
     customBody: "",
   },
+  courier: {
+    // Steadfast (portal.packzy.com > API)
+    steadfastEnabled: false,
+    steadfastApiKey: "",
+    steadfastSecretKey: "",
+    steadfastWebhookToken: "",
+    // Pathao (merchant.pathao.com > Developer API)
+    pathaoEnabled: false,
+    pathaoSandbox: false,
+    pathaoClientId: "",
+    pathaoClientSecret: "",
+    pathaoUsername: "",
+    pathaoPassword: "",
+    pathaoStoreId: "",
+    pathaoItemWeight: 0.5,
+    // কুরিয়ার ফ্রড চেক — অর্ডার পেজে কাস্টমারের ডেলিভারি রেকর্ড দেখায়
+    fraudCheckEnabled: false,
+  },
   notifications: {
     // SMS/ইমেইল — দরকার হলে পরে চালু করবেন
     smsEnabled: false,

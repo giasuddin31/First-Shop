@@ -6,6 +6,8 @@ import { taka, dateTime, STATUS_LABEL } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import StatusSelect from "@/components/admin/StatusSelect";
 import { bulkOrderStatus } from "@/app/actions/admin/orders";
+import { bulkSendToCourier, syncAllShipped } from "@/app/actions/admin/courier";
+import { enabledCouriers } from "@/lib/couriers";
 import { SubmitButton } from "@/components/admin/ui";
 import type { Prisma, OrderStatus } from "@/generated/prisma/client";
 
@@ -48,10 +50,12 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
     return `/admin/orders?${p}`;
   };
   const canEdit = can(u.permissions, "orders.edit");
+  const couriers = await enabledCouriers();
 
   return (
     <div>
       <PageHeader title="অর্ডার ম্যানেজমেন্ট">
+        {canEdit && couriers.length > 0 && <form action={syncAllShipped}><SubmitButton className="btn-outline text-sm">কুরিয়ার স্ট্যাটাস সিঙ্ক</SubmitButton></form>}
         <a href={`/api/admin/export/orders?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && ["status", "q", "from", "to"].includes(k)) as [string, string][])}`} className="btn-outline text-sm">CSV এক্সপোর্ট (কুরিয়ার)</a>
       </PageHeader>
       <Flash sp={sp} />
@@ -77,6 +81,13 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
             সিলেক্ট করা অর্ডার →
             <select name="status" className="input w-auto py-1">{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <SubmitButton className="btn-outline py-1 text-sm">একসাথে বদলান</SubmitButton>
+            {couriers.length > 0 && (
+              <>
+                <span className="ml-4">অথবা</span>
+                <select name="courier" className="input w-auto py-1">{couriers.map((c) => <option key={c}>{c}</option>)}</select>
+                <button formAction={bulkSendToCourier} className="btn-primary py-1 text-sm">কুরিয়ারে পাঠান</button>
+              </>
+            )}
           </div>
         )}
         <div className="card overflow-x-auto">

@@ -9,6 +9,10 @@ import StatusSelect from "@/components/admin/StatusSelect";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
 import { updateOrder, deleteOrder, blockFromOrder } from "@/app/actions/admin/orders";
 import { waLink } from "@/components/shop/SocialIcon";
+import { enabledCouriers } from "@/lib/couriers";
+import { getSetting } from "@/lib/settings";
+import { sendToCourier, syncCourierStatus } from "@/app/actions/admin/courier";
+import FraudPanel from "@/components/admin/FraudPanel";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> };
 
@@ -22,6 +26,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
     db.order.findMany({ where: { phone: o.phone, NOT: { id: o.id } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, number: true, status: true, total: true, createdAt: true } }),
     db.blockedEntry.findMany({ where: { OR: [{ type: "PHONE", value: o.phone }, { type: "IP", value: o.ip || "-" }] } }),
   ]);
+  const [couriers, courierCfg] = await Promise.all([enabledCouriers(), getSetting("courier")]);
   const delivered = history.filter((h) => h.status === "DELIVERED").length;
   const bad = history.filter((h) => h.status === "CANCELLED" || h.status === "RETURNED").length;
   const edit = can(u.permissions, "orders.edit");
@@ -94,6 +99,27 @@ export default async function OrderDetail({ params, searchParams }: Props) {
 
         <div className="space-y-4">
           <div className="card p-4 text-sm">
+            <h2 className="mb-2 font-semibold">কুরিয়ার</h2>
+            {o.consignmentId ? (
+              <div className="space-y-1">
+                <div><b>{o.courierName}</b> · কনসাইনমেন্ট {o.consignmentId}</div>
+                {o.trackingCode && o.trackingCode !== o.consignmentId && <div>ট্র্যাকিং: {o.trackingCode}</div>}
+                <div>কুরিয়ারের স্ট্যাটাস: <b>{o.courierStatus || "—"}</b></div>
+                {o.courierSyncedAt && <div className="text-xs text-gray-500">আপডেট: {dateTime(o.courierSyncedAt)}</div>}
+                {edit && <form action={syncCourierStatus}><input type="hidden" name="id" value={o.id} /><SubmitButton className="btn-outline mt-2 py-1 text-xs">স্ট্যাটাস আপডেট আনুন</SubmitButton></form>}
+              </div>
+            ) : couriers.length && edit && o.status !== "CANCELLED" && o.status !== "RETURNED" ? (
+              <form action={sendToCourier} className="flex flex-wrap gap-2">
+                <input type="hidden" name="id" value={o.id} />
+                <select name="courier" className="input w-auto py-1">{couriers.map((c) => <option key={c}>{c}</option>)}</select>
+                <SubmitButton className="btn-primary py-1 text-sm">কুরিয়ারে পাঠান</SubmitButton>
+                <p className="w-full text-xs text-gray-500">COD {taka(o.codCollected ? 0 : o.total)} সহ পার্সেল বুক হবে, অর্ডার &quot;কুরিয়ারে পাঠানো&quot; হয়ে যাবে।</p>
+              </form>
+            ) : (
+              <p className="text-xs text-gray-500">{couriers.length ? "এই অর্ডার কুরিয়ারে পাঠানো যাবে না।" : "সেটিংস > কুরিয়ারে Steadfast বা Pathao API দিলে এখান থেকে এক ক্লিকে পার্সেল বুক করা যাবে।"}</p>
+            )}
+          </div>
+          <div className="card p-4 text-sm">
             <h2 className="mb-2 font-semibold">ফেক অর্ডার যাচাই</h2>
             <p>এই নম্বরে আগের অর্ডার: <b>{history.length}টি</b></p>
             <p className="text-green-700">ডেলিভারড: {delivered}টি</p>
@@ -108,6 +134,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
                   <ConfirmSubmit className="btn-outline py-1 text-xs text-red-700">{ipBlocked ? "IP ব্লকড ✓" : "IP ব্লক করুন"}</ConfirmSubmit></form>}
               </div>
             )}
+            <FraudPanel phone={o.phone} auto={courierCfg.fraudCheckEnabled} />
             {history.length > 0 && (
               <ul className="mt-3 space-y-1 border-t pt-2 text-xs">
                 {history.map((h) => <li key={h.id} className="flex justify-between"><Link href={`/admin/orders/${h.id}`} className="text-teal-700">#{h.number}</Link><span>{h.status}</span><span>{taka(h.total)}</span></li>)}

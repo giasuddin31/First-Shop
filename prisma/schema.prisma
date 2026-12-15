@@ -287,6 +287,9 @@ model Order {
   codCollected   Boolean     @default(false)
   courierName    String?
   trackingCode   String?
+  consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)
+  courierStatus  String? // কুরিয়ারের সর্বশেষ স্ট্যাটাস
+  courierSyncedAt DateTime?
   adminNote      String?
   ip             String?
   userAgent      String?
@@ -303,6 +306,7 @@ model Order {
   @@index([status, createdAt])
   @@index([phone])
   @@index([createdAt])
+  @@index([consignmentId])
 }
 
 model OrderItem {
@@ -418,4 +422,15 @@ model Page {
 model Setting {
   key   String @id
   value Json
+}
+
+// কুরিয়ার ফ্রড চেকের ফলাফল (একই নম্বর বারবার চেক না করার জন্য ক্যাশ)
+model FraudCheck {
+  id        String   @id @default(cuid())
+  phone     String
+  provider  String
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([phone, provider, createdAt])
 }

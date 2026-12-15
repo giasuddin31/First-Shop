@@ -8,7 +8,7 @@ export const metadata = { title: "সেটিংস" };
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("settings.edit");
   const sp = await searchParams;
-  const s = await getSettings("general", "checkout", "notifications");
+  const s = await getSettings("general", "checkout", "notifications", "courier");
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="সেটিংস" />
@@ -35,6 +35,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "thankYouText", label: "থ্যাংক-ইউ পেজের লেখা", type: "textarea", rows: 2 },
         { name: "maxOrdersPerPhoneDay", label: "একই মোবাইল থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number", hint: "০ দিলে কোনো সীমা থাকবে না" },
         { name: "maxOrdersPerIpDay", label: "একই IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ অর্ডার", type: "number" },
+      ]} />
+      <SettingsForm settingKey="courier" back="/admin/settings" values={s.courier} title="কুরিয়ার (Steadfast / Pathao)" description={<>API দিলে অর্ডার পেজ থেকে এক ক্লিকে পার্সেল বুক হবে, কুরিয়ারের স্ট্যাটাস (ডেলিভারড/রিটার্ন) নিজে থেকে অর্ডারে আসবে, আর কাস্টমারের আগের ডেলিভারি রেকর্ড দেখা যাবে। Steadfast webhook URL: <code>/api/courier/steadfast</code></>} fields={[
+        { name: "steadfastEnabled", label: "Steadfast চালু", type: "checkbox" },
+        { name: "steadfastApiKey", label: "Steadfast API Key", type: "password", hint: "portal.packzy.com > Settings > API থেকে" },
+        { name: "steadfastSecretKey", label: "Steadfast Secret Key", type: "password" },
+        { name: "steadfastWebhookToken", label: "Steadfast Webhook Bearer Token (নিজে একটা লম্বা গোপন শব্দ দিন, একই জিনিস Steadfast প্যানেলেও দিন)", type: "password" },
+        { name: "pathaoEnabled", label: "Pathao চালু", type: "checkbox" },
+        { name: "pathaoSandbox", label: "Pathao টেস্ট মোড (Sandbox)", type: "checkbox" },
+        { name: "pathaoClientId", label: "Pathao Client ID", hint: "merchant.pathao.com > Developer's API থেকে" },
+        { name: "pathaoClientSecret", label: "Pathao Client Secret", type: "password" },
+        { name: "pathaoUsername", label: "Pathao মার্চেন্ট ইমেইল" },
+        { name: "pathaoPassword", label: "Pathao মার্চেন্ট পাসওয়ার্ড", type: "password" },
+        { name: "pathaoStoreId", label: "Pathao Store ID" },
+        { name: "pathaoItemWeight", label: "ডিফল্ট পার্সেল ওজন (কেজি)", type: "number" },
+        { name: "fraudCheckEnabled", label: "অর্ডার খুললেই কুরিয়ার ফ্রড চেক নিজে থেকে চালাও", type: "checkbox", hint: "বন্ধ থাকলে অর্ডার পেজে 'চেক করুন' চাপলে চেক হবে। Steadfast-এ ফ্রড চেকের সংখ্যা সীমিত, তাই একই নম্বরের ফলাফল ৭ দিন সেভ থাকে।" },
       ]} />
       <SettingsForm settingKey="notifications" back="/admin/settings" values={s.notifications} title="অর্ডার নোটিফিকেশন (SMS / ইমেইল)" description="ডিফল্টভাবে বন্ধ। যেকোনো বাংলাদেশি SMS কোম্পানির (BulkSMSBD, SSL Wireless, Alpha SMS ইত্যাদি) API লিংক দিয়ে চালু করতে পারবেন।" fields={[
         { name: "smsEnabled", label: "কাস্টমারকে অর্ডার কনফার্মেশন SMS পাঠান", type: "checkbox" },
