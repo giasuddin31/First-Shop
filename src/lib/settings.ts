@@ -82,6 +82,14 @@ export const DEFAULT_SETTINGS = {
     youtube: "",
     tiktok: "",
     whatsapp: "01586368113",
+    // ফুটারের ঠিক উপরে পেমেন্ট মেথডের আইকন
+    paymentTitle: "পেমেন্ট মেথড",
+    paymentTitleEn: "We accept",
+    payCod: true,
+    payBkash: true,
+    payNagad: true,
+    payRocket: true,
+    payUpay: true,
   },
   checkout: {
     title: "অর্ডার করতে নিচের তথ্যগুলো দিন",

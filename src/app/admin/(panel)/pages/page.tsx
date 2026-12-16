@@ -33,6 +33,13 @@ export default async function Pages({ searchParams }: { searchParams: Promise<Re
         { name: "whatsapp", label: "WhatsApp নম্বর", placeholder: "01XXXXXXXXX" },
         { name: "copyright", label: "কপিরাইট লেখা" },
         { name: "copyrightEn", label: "কপিরাইট লেখা (English)" },
+        { name: "paymentTitle", label: "পেমেন্ট মেথডের শিরোনাম (ফুটারের উপরে)" },
+        { name: "paymentTitleEn", label: "পেমেন্ট মেথডের শিরোনাম (English)" },
+        { name: "payCod", label: "ক্যাশ অন ডেলিভারি দেখান", type: "checkbox" },
+        { name: "payBkash", label: "bKash আইকন দেখান", type: "checkbox" },
+        { name: "payNagad", label: "Nagad আইকন দেখান", type: "checkbox" },
+        { name: "payRocket", label: "Rocket আইকন দেখান", type: "checkbox" },
+        { name: "payUpay", label: "Upay আইকন দেখান", type: "checkbox" },
       ]} />
     </div>
   );
