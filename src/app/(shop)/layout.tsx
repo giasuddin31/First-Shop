@@ -8,6 +8,7 @@ import Tracking from "@/components/shop/Tracking";
 import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
 import { SocialIcon, waLink, type SocialName } from "@/components/shop/SocialIcon";
 import { Banknote, Phone, MapPin } from "lucide-react";
+import { PaymentMethods } from "@/components/shop/PaymentMethods";
 import { getLang } from "@/lib/i18n/server";
 import { localize, makeT } from "@/lib/i18n";
 import { LangProvider, LangSwitch } from "@/components/shop/LangProvider";
@@ -79,7 +80,9 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
 
         <main className="flex-1">{children}</main>
 
-        <footer className="mt-16 border-t border-gray-200 bg-[#f4f6f4] text-gray-700">
+        <PaymentMethods title={footer.paymentTitle} enabled={footer} cod={footer.payCod} codLabel={t("ক্যাশ অন ডেলিভারি")} />
+
+        <footer className="border-t border-gray-200 bg-[#f4f6f4] text-gray-700">
           <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="col-span-2 lg:col-span-1">
               <Link href="/" className="inline-block text-xl font-bold text-brand">
