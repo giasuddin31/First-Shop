@@ -1,4 +1,4 @@
-// নিত্য সংসারের শুরুর ১০টা স্লাইডার ব্যানার (public/banners) — পরে অ্যাডমিন থেকে বদলানো/বন্ধ/ডিলিট করা যায়।
+// নিত্য সংসারের শুরুর ১৪টা স্লাইডার ব্যানার (public/banners) — পরে অ্যাডমিন থেকে বদলানো/বন্ধ/ডিলিট করা যায়।
 // ছবিতেই লেখা ডিজাইন করা, তাই overlay=false; শিরোনাম শুধু alt (স্ক্রিন রিডার/গুগল) হিসেবে থাকে।
 export const STARTER_BANNERS: { title: string; link: string }[] = [
   { title: "সংসারের সব কেনাকাটা এক জায়গায়", link: "/shop" },
@@ -11,6 +11,10 @@ export const STARTER_BANNERS: { title: string; link: string }[] = [
   { title: "সোনামণির জন্য যত্নের সবকিছু", link: "/category/baby-care" },
   { title: "কিনুন, পয়েন্ট জমান, গিফট বক্স জিতুন", link: "/account" },
   { title: "সারা দেশে হোম ডেলিভারি", link: "/shop" },
+  { title: "নতুন ইলেকট্রনিক্স ও গ্যাজেট — ৪০% পর্যন্ত ছাড়", link: "/category/electronics-gadgets" },
+  { title: "শিশুদের রঙিন পোশাক — নতুন কালেকশন", link: "/category/kids-fashion" },
+  { title: "গ্লো অ্যান্ড বিউটি — মেকআপ ও স্কিন কেয়ার", link: "/category/beauty" },
+  { title: "তাজা বাজার সরাসরি আপনার দরজায়", link: "/category/fruits-vegetables" },
 ];
 
 type BannerDb = {

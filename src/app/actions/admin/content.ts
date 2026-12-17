@@ -44,7 +44,7 @@ export async function saveBanner(form: FormData) {
   redirect("/admin/content?saved=1");
 }
 
-/** নিত্য সংসারের ১০টা শুরুর স্লাইডার ব্যানার — যেগুলো নেই শুধু সেগুলো যোগ হয় */
+/** নিত্য সংসারের শুরুর স্লাইডার ব্যানার — যেগুলো নেই শুধু সেগুলো যোগ হয় */
 export async function addStarterBannersAction() {
   await requireAdmin("content.edit");
   const n = await addStarterBanners(db);
