@@ -90,6 +90,13 @@ export default function ProductView({ product: p, children }: { product: Product
     }
   }
 
+  // ছবির উপরের "অর্ডার" বাটন: Order Now এর মতোই; কালার/সাইজ বাকি থাকলে নিচের এরর মেসেজে স্ক্রল করে
+  const errRef = useRef<HTMLParagraphElement>(null);
+  function orderFromImage() {
+    addAll(true);
+    setTimeout(() => errRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }
+
   const imgIdx = Math.max(0, thumbs.indexOf(mainImg));
   const step = (d: number) => thumbs.length > 1 && setMainImg(thumbs[(imgIdx + d + thumbs.length) % thumbs.length]);
   const touchX = useRef<number | null>(null);
@@ -122,6 +129,12 @@ export default function ProductView({ product: p, children }: { product: Product
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
             ) : <NoImage name={p.name} big />}
+            {p.inStock && (
+              <button type="button" onClick={orderFromImage}
+                className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded-full bg-accent px-5 py-2 text-base font-bold text-white shadow-lg ring-2 ring-white/80 transition hover:brightness-110 active:scale-95">
+                <Zap size={17} /> {t("অর্ডার")}
+              </button>
+            )}
             {off > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{t("{n}% ছাড়", { n: off })}</span>}
             {thumbs.length > 1 && (
               <>
@@ -259,7 +272,7 @@ export default function ProductView({ product: p, children }: { product: Product
           </div>
         )}
 
-        {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+        {err && <p ref={errRef} className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-primary rounded-full py-3.5 text-base">
