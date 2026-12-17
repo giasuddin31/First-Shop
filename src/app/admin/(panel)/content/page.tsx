@@ -64,7 +64,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
       <section className="card p-5">
         <h2 className="mb-1 text-lg font-semibold">ব্যানার (স্লাইডার ও কার্ড)</h2>
         <p className="mb-3 text-sm text-gray-600">বড় স্লাইডার হোমপেজের সবার উপরে ৫ সেকেন্ড পরপর নিজে থেকে বদলায় (তীর, ডট ও মোবাইলে সোয়াইপ করেও বদলানো যায়)। যত খুশি ব্যানার রাখা যায়, টেনে ক্রম ঠিক করুন। ছোট কার্ডগুলো পাশাপাশি স্ক্রল করে দেখায়।</p>
-        <form action={addStarterBannersAction} className="mb-3"><SubmitButton className="btn-outline text-sm">+ নিত্য সংসারের ১০টা শুরুর স্লাইডার ব্যানার যোগ করুন</SubmitButton></form>
+        <form action={addStarterBannersAction} className="mb-3"><SubmitButton className="btn-outline text-sm">+ নিত্য সংসারের শুরুর স্লাইডার ব্যানার (১৪টা) যোগ করুন — যেগুলো নেই</SubmitButton></form>
         <SortableList
           items={banners.map((b) => ({
             id: b.id, image: b.image,
