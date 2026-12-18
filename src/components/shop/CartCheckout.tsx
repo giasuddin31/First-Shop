@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useCart } from "./CartProvider";
-import CheckoutForm, { type Location } from "./CheckoutForm";
+import CheckoutForm, { type CheckoutTexts, type Location } from "./CheckoutForm";
 import { useT } from "./LangProvider";
 
-export default function CartCheckout({ locations, texts }: { locations: Location[]; texts: { title: string; buttonText: string; note: string } }) {
+export default function CartCheckout({ locations, texts }: { locations: Location[]; texts: CheckoutTexts }) {
   const cart = useCart();
   const t = useT();
   if (!cart.ready) return <div className="h-64 animate-pulse rounded-xl bg-gray-100" />;

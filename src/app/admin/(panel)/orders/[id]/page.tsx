@@ -74,7 +74,19 @@ export default async function OrderDetail({ params, searchParams }: Props) {
               <div className="flex justify-between"><dt>সাবটোটাল</dt><dd>{taka(o.subtotal)}</dd></div>
               {o.discount > 0 && <div className="flex justify-between text-green-700"><dt>ছাড় {o.couponCode && `(${o.couponCode})`}</dt><dd>-{taka(o.discount)}</dd></div>}
               <div className="flex justify-between"><dt>ডেলিভারি ({o.zone})</dt><dd>{taka(o.deliveryCharge)}</dd></div>
-              <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>COD আদায়যোগ্য</dt><dd>{taka(o.total)}</dd></div>
+              {o.paymentStatus === "PAID" ? (
+                <div className="flex justify-between border-t pt-1 text-base font-bold text-green-700"><dt>অনলাইনে পরিশোধিত ✓</dt><dd>{taka(o.paidAmount ?? o.total)}</dd></div>
+              ) : (
+                <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>COD আদায়যোগ্য</dt><dd>{taka(o.total)}</dd></div>
+              )}
+              {o.paymentMethod === "SSLCOMMERZ" && (
+                <div className="rounded bg-gray-50 p-2 text-xs text-gray-600">
+                  অনলাইন পেমেন্ট (SSLCommerz): <b>{PAY_LABEL[o.paymentStatus] ?? o.paymentStatus}</b>
+                  {o.paymentVia && <> · {o.paymentVia}</>}
+                  {o.paymentRef && <> · ref {o.paymentRef}</>}
+                  {o.paymentTxnId && <> · tran_id {o.paymentTxnId}</>}
+                </div>
+              )}
             </dl>
           </div>
 
@@ -155,3 +167,11 @@ export default async function OrderDetail({ params, searchParams }: Props) {
     </div>
   );
 }
+
+const PAY_LABEL: Record<string, string> = {
+  PAID: "পরিশোধিত",
+  PENDING: "অপেক্ষমাণ (কাস্টমার গেটওয়েতে)",
+  FAILED: "ব্যর্থ — COD হিসেবে ধরুন বা কাস্টমারকে আবার লিংক দিন",
+  CANCELLED: "কাস্টমার বাতিল করেছেন",
+  UNPAID: "পরিশোধ হয়নি",
+};
