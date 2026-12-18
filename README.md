@@ -84,7 +84,7 @@
 ক্রম অনুযায়ী প্রতিটা কালারের বড় ছবি হয়। যে প্রোডাক্টে আগে থেকে ছবি আছে, সেখানে নতুন ছবি যোগ হয় না।
 কোনো লিংক নামানো না গেলে (ভুল লিংক/মুছে ফেলা ছবি) প্রোডাক্ট ঠিকই যোগ হয়, আর কোন ছবি বাদ গেল তার তালিকা দেখায়।
 
-`data/nitto-songsar-products.xlsx` — শুরুর ২২৮টি প্রোডাক্ট (ক্যাটাগরি বসানো, ছবিসহ)। সার্ভারে লাইভ করার পর অ্যাডমিন থেকে আপলোড করুন,
+`data/nitto-songsar-products.xlsx` — শুরুর ২২৮টি প্রোডাক্ট (ক্যাটাগরি বসানো, ছবিসহ)। `deploy/install.sh` প্রথমবার চালালে এগুলো নিজে থেকেই বসে যায়; হাতে করতে চাইলে অ্যাডমিন থেকে আপলোড করুন,
 অথবা সার্ভারে: `docker compose run --rm migrate npm run import:products -- data/nitto-songsar-products.xlsx`
 
 ## লোকাল কম্পিউটারে চালানো (ডেভেলপারদের জন্য)
@@ -111,16 +111,19 @@ GitHub-এ পুশ করলে `.github/workflows/ci.yml` নিজে থে
 
 ## সার্ভারে লাইভ করা (VPS + Docker)
 
+> **Hostinger থেকে কিনছেন?** কোন প্ল্যান কিনবেন, ডোমেইন কীভাবে জুড়বেন — সব ধাপ বাংলায়: [HOSTINGER.md](HOSTINGER.md)
+
 **সবচেয়ে সহজ উপায় — এক কমান্ড।** Ubuntu 22.04/24.04 VPS-এ SSH দিয়ে ঢুকে এটা পেস্ট করুন:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/giasuddin31/First-Shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
+curl -fsSL https://raw.githubusercontent.com/giasuddin31/first-shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
 ```
 
 স্ক্রিপ্ট দুটো প্রশ্ন করবে (ডোমেইন — না থাকলে Enter, আর অ্যাডমিন ইমেইল)। তারপর নিজে থেকেই Docker ইনস্টল, কোড নামানো, শক্ত পাসওয়ার্ড বানানো, ফায়ারওয়াল, ডাটাবেস, সাইট, ফ্রি SSL আর প্রতিদিন রাত ৩টার অটো ব্যাকআপ (`/opt/shop/backups`, ১৪ দিন) চালু করবে। শেষে অ্যাডমিন লিংক, ইমেইল ও পাসওয়ার্ড দেখাবে।
 
 - **ডোমেইন পরে যোগ করা:** ডোমেইনের DNS-এ `A` রেকর্ড (`@` ও `www`) সার্ভারের IP-তে দিন, তারপর `sudo bash /opt/shop/deploy/set-domain.sh yourshop.com`
 - **কোড আপডেট:** আবার `sudo bash install.sh` চালান (ডেটা মোছে না)।
+- **অ্যাডমিন পাসওয়ার্ড ভুলে গেলে:** `sudo bash /opt/shop/deploy/reset-admin-password.sh`
 
 হাতে করতে চাইলে: `cp deploy/env.production.example .env` → মান বদলান → `docker compose up -d --build`
 

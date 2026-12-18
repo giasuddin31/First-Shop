@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────
 # এক কমান্ডে VPS-এ শপ চালু করা (Ubuntu 22.04 / 24.04)
 #
-#   curl -fsSL https://raw.githubusercontent.com/giasuddin31/First-Shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
+#   curl -fsSL https://raw.githubusercontent.com/giasuddin31/first-shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
 #
 # যা করে: Docker ইনস্টল → কোড নামানো → পাসওয়ার্ড বানিয়ে .env তৈরি →
 #          ফায়ারওয়াল চালু → সাইট, ডাটাবেস, SSL ও অটো ব্যাকআপ চালু।
@@ -10,7 +10,7 @@
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
-REPO="${REPO:-https://github.com/giasuddin31/First-Shop.git}"
+REPO="${REPO:-https://github.com/giasuddin31/first-shop.git}"
 DIR="${DIR:-/opt/shop}"
 
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
@@ -78,6 +78,16 @@ say "ফায়ারওয়াল চালু হচ্ছে (শুধ�
 ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
 ufw --force enable >/dev/null
 
+# 80/443 পোর্ট অন্য কেউ (Traefik, Apache, Nginx, CyberPanel ইত্যাদি) দখল করে থাকলে আমাদের SSL চালু হবে না
+if ! docker compose ps -q caddy 2>/dev/null | grep -q . && command -v ss >/dev/null; then
+  BUSY="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true)"
+  if [ -n "$BUSY" ]; then
+    printf '%s\n' "$BUSY" >&2
+    die "80/443 পোর্ট অন্য একটা প্রোগ্রাম ব্যবহার করছে। Hostinger hPanel → VPS → OS & Panel → Operating System থেকে
+       শুধু \"Ubuntu 24.04\" (প্যানেল/ডকার টেমপ্লেট ছাড়া) দিয়ে OS রিইনস্টল করে আবার এই স্ক্রিপ্ট চালান।"
+  fi
+fi
+
 say "সাইট বিল্ড ও চালু হচ্ছে — প্রথমবার ৫-১০ মিনিট লাগতে পারে"
 mkdir -p backups
 docker compose up -d --build
@@ -88,6 +98,13 @@ for _ in $(seq 1 60); do
   docker compose exec -T app node -e "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1 && break
   sleep 3
 done
+
+# প্রথমবার: শুরুর প্রোডাক্টগুলো (ছবিসহ) নিজে থেকে বসিয়ে দেওয়া
+if [ "$NEW_INSTALL" = 1 ] && [ -f data/nitto-songsar-products.xlsx ]; then
+  say "শুরুর প্রোডাক্ট ও ছবি বসানো হচ্ছে (কয়েক মিনিট)"
+  docker compose run --rm -T migrate npm run --silent import:products -- data/nitto-songsar-products.xlsx \
+    || echo "  প্রোডাক্ট ইমপোর্ট হয়নি — পরে অ্যাডমিন > প্রোডাক্ট > Excel থেকে ইমপোর্ট দিয়ে করুন।"
+fi
 
 set -a; . ./.env; set +a
 say "সাইট চালু হয়েছে!"
