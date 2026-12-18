@@ -98,6 +98,10 @@ export const DEFAULT_SETTINGS = {
     buttonTextEn: "Confirm Order",
     note: "পণ্য হাতে পেয়ে টাকা পরিশোধ করুন (ক্যাশ অন ডেলিভারি)",
     noteEn: "Pay when you receive the product (cash on delivery)",
+    // অনলাইন পেমেন্ট (SSLCommerz) — .env-এ স্টোর আইডি/পাসওয়ার্ড থাকলেই কাজ করবে
+    onlinePayment: true,
+    onlineNote: "bKash, Nagad, Rocket, upay বা কার্ড দিয়ে এখনই পেমেন্ট করুন",
+    onlineNoteEn: "Pay now with bKash, Nagad, Rocket, upay or card",
     thankYouText: "আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই ফোন করে কনফার্ম করবেন।",
     thankYouTextEn: "Your order has been received. Our representative will call you shortly to confirm it.",
     // একই ফোন/IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ কয়টা অর্ডার (০ = সীমা নেই)

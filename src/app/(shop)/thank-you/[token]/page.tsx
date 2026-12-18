@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import CartSuggestions from "@/components/shop/CartSuggestions";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, CreditCard } from "lucide-react";
+import { onlinePaymentEnabled } from "@/lib/sslcommerz";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { currentCustomer } from "@/lib/customer-auth";
@@ -31,6 +32,10 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
     order.customerId ? db.customer.findUnique({ where: { id: order.customerId }, select: { passwordHash: true } }) : null,
   ]));
   const hasAccount = !!cust?.passwordHash;
+  const paid = order.paymentStatus === "PAID";
+  // অনলাইনে পেমেন্ট শুরু করে শেষ করেননি (ব্যর্থ/বাতিল) — আবার চেষ্টার বাটন
+  const payPending = !paid && order.paymentMethod === "SSLCOMMERZ" && order.status !== "CANCELLED" && order.status !== "RETURNED";
+  const canPay = payPending && (await onlinePaymentEnabled());
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="mx-auto max-w-2xl">
@@ -46,6 +51,27 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
         <p className="mt-2 text-gray-600">{checkout.thankYouText}</p>
         <p className="mt-3 inline-block rounded-lg bg-gray-100 px-4 py-2 font-semibold">{t("অর্ডার নম্বর")}: #{order.number}</p>
       </div>
+      {paid && (
+        <div className="mt-6 flex items-center gap-3 rounded-xl bg-green-50 p-4 text-green-800">
+          <CreditCard className="shrink-0" />
+          <div>
+            <div className="font-bold">{t("অনলাইনে {amount} পরিশোধ হয়েছে", { amount: taka(order.paidAmount ?? order.total) })}</div>
+            {order.paymentRef && <div className="text-sm">{t("ট্রানজ্যাকশন")}: {order.paymentRef}{order.paymentVia ? ` (${order.paymentVia})` : ""}</div>}
+          </div>
+        </div>
+      )}
+      {payPending && (
+        <div className="mt-6 rounded-xl bg-amber-50 p-4 text-amber-900">
+          <div className="font-bold">{t("অনলাইন পেমেন্ট সম্পন্ন হয়নি")}</div>
+          <p className="mt-1 text-sm">{t("আপনার অর্ডার আমরা পেয়েছি। চাইলে আবার অনলাইনে পেমেন্ট করুন, অথবা পণ্য হাতে পেয়ে টাকা দিন।")}</p>
+          {canPay && (
+            <form action="/api/payment/sslcommerz/start" method="post" className="mt-3">
+              <input type="hidden" name="t" value={order.publicToken} />
+              <button className="btn-accent">{t("এখন পেমেন্ট করুন")} — {taka(order.total)}</button>
+            </form>
+          )}
+        </div>
+      )}
       <div className="card mt-8 p-5">
         <h2 className="mb-3 font-bold">{t("অর্ডার সামারি")}</h2>
         <ul className="divide-y divide-gray-100 text-sm">
@@ -60,7 +86,7 @@ export default async function ThankYou({ params }: { params: Promise<{ token: st
           <div className="flex justify-between"><dt>{t("সাবটোটাল")}</dt><dd>{taka(order.subtotal)}</dd></div>
           {order.discount > 0 && <div className="flex justify-between text-green-700"><dt>{t("ছাড়")}</dt><dd>-{taka(order.discount)}</dd></div>}
           <div className="flex justify-between"><dt>{t("ডেলিভারি চার্জ")}</dt><dd>{order.deliveryCharge ? taka(order.deliveryCharge) : t("ফ্রি")}</dd></div>
-          <div className="flex justify-between text-lg font-bold"><dt>{t("সর্বমোট (ক্যাশ অন ডেলিভারি)")}</dt><dd className="text-brand">{taka(order.total)}</dd></div>
+          <div className="flex justify-between text-lg font-bold"><dt>{paid ? t("সর্বমোট (পরিশোধিত)") : t("সর্বমোট (ক্যাশ অন ডেলিভারি)")}</dt><dd className="text-brand">{taka(order.total)}</dd></div>
         </dl>
         <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm">
           <div><b>{t("ডেলিভারি ঠিকানা")}:</b> {order.address}, {placeName(lang, order.district)}</div>

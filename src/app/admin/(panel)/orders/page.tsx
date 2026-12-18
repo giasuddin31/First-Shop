@@ -110,7 +110,7 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
                       {h.all > 1 && <div className={`text-xs ${h.bad ? "text-red-600" : "text-gray-500"}`}>মোট {h.all}টি অর্ডার{h.bad ? `, ${h.bad}টি ক্যান্সেল/রিটার্ন` : ""}</div>}
                     </td>
                     <td className="max-w-xs py-3 text-xs">{o.items.map((i, k) => <div key={k}>{i.name}{i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join("/")})` : ""} × {i.quantity}</div>)}</td>
-                    <td className="py-3 text-right font-semibold">{taka(o.total)}</td>
+                    <td className="py-3 text-right font-semibold">{taka(o.total)}{o.paymentStatus === "PAID" && <div className="text-xs font-normal text-green-700">অনলাইনে পেইড</div>}</td>
                     <td className="py-3 pl-4"><StatusSelect id={o.id} status={o.status} disabled={!canEdit} /></td>
                     <td className="py-3 text-xs text-gray-500">{dateTime(o.createdAt)}</td>
                   </tr>

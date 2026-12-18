@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import CheckoutForm, { type CheckoutLine, type Location } from "./CheckoutForm";
+import CheckoutForm, { type CheckoutLine, type CheckoutTexts, type Location } from "./CheckoutForm";
 import { taka } from "@/lib/format";
 import { useT } from "./LangProvider";
 
@@ -15,7 +15,7 @@ type Pick = { on: boolean; qty: number; colorId: string | null; sizeId: string |
 
 /** ল্যান্ডিং পেজের প্রোডাক্ট বাছাই + গ্লোবাল চেকআউট */
 export default function LandingCheckout({ products, locations, texts, landingSlug }: {
-  products: LP[]; locations: Location[]; texts: { title: string; buttonText: string; note: string }; landingSlug: string;
+  products: LP[]; locations: Location[]; texts: CheckoutTexts; landingSlug: string;
 }) {
   const t = useT();
   const [picks, setPicks] = useState<Record<string, Pick>>(() =>

@@ -13,6 +13,7 @@ import { sendServerEvent, trackingContext } from "@/lib/capi";
 import { notifyNewOrder } from "@/lib/notify";
 import { moveStock } from "@/lib/stock";
 import { asLang, translate } from "@/lib/i18n";
+import { onlinePaymentEnabled, startPayment } from "@/lib/sslcommerz";
 
 const lineSchema = z.object({
   productId: z.string().max(40),
@@ -67,9 +68,12 @@ const orderSchema = z.object({
   website: z.string().max(0).optional(), // honeypot — বট ধরার জন্য লুকানো ঘর
   lines: linesSchema.min(1, "কার্ট খালি"),
   landingSlug: z.string().max(100).optional(),
+  // "COD" = ক্যাশ অন ডেলিভারি, "ONLINE" = SSLCommerz (bKash/Nagad/Rocket/কার্ড)
+  payment: z.enum(["COD", "ONLINE"]).optional(),
 });
 
-export type PlaceOrderResult = { ok: true; token: string } | { ok: false; error: string };
+/** payUrl থাকলে কাস্টমারকে পেমেন্ট গেটওয়েতে পাঠাতে হবে */
+export type PlaceOrderResult = { ok: true; token: string; payUrl?: string } | { ok: false; error: string };
 
 export async function placeOrder(input: z.input<typeof orderSchema>, langInput?: string): Promise<PlaceOrderResult> {
   const lang = asLang(langInput);
@@ -120,6 +124,9 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
   if (!q.location) return { ok: false, error: "জেলা/এলাকা সিলেক্ট করুন" };
   if (d.coupon && q.couponError) return { ok: false, error: "@quote" + q.couponError };
 
+  const online = d.payment === "ONLINE";
+  if (online && !(await onlinePaymentEnabled())) return { ok: false, error: "অনলাইন পেমেন্ট এখন বন্ধ আছে, ক্যাশ অন ডেলিভারি সিলেক্ট করুন" };
+
   const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true } }) : null;
   const token = crypto.randomBytes(16).toString("base64url");
   const jar = await cookies();
@@ -169,7 +176,8 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
           customerId: customer.id,
           points: q.points,
           items: { create: q.lines.map((l) => ({ ...l, costPrice: costs.get(l.productId) ?? null })) },
-          logs: { create: { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
+          paymentMethod: online ? "SSLCOMMERZ" : "COD",
+          logs: { create: { message: online ? "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে, অনলাইন পেমেন্ট)" : "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
         },
         include: { items: true },
       });
@@ -202,5 +210,10 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
     await notifyNewOrder(order);
   });
 
+  if (online) {
+    // অর্ডার তৈরি হয়ে গেছে; পেমেন্ট পেজ না খুললে থ্যাংক-ইউ পেজ থেকে আবার চেষ্টা করা যাবে
+    const pay = await startPayment(order.id);
+    if (pay.ok) return { ok: true, token, payUrl: pay.url };
+  }
   return { ok: true, token };
 }
