@@ -10,6 +10,12 @@ import { parseCsv } from "../src/lib/csv";
 import { importProducts, parseRows } from "../src/lib/product-import";
 
 const file = process.argv[2];
+// --if-empty: শুধু তখনই বসাবে যখন একটাও প্রোডাক্ট নেই (প্রথমবার সেটআপে)
+if (process.argv.includes("--if-empty") && (await db.product.count()) > 0) {
+  console.log("প্রোডাক্ট আগে থেকেই আছে — ইমপোর্ট বাদ");
+  await db.$disconnect();
+  process.exit(0);
+}
 if (!file) {
   console.error("ফাইলের পথ দিন: npm run import:products -- products.xlsx");
   process.exit(1);

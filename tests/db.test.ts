@@ -226,7 +226,9 @@ test("Excel ইমপোর্ট: বাংলা কলাম/সংখ্য�
     assert.deepEqual(shirt.colors.map((c) => c.name).sort(), ["কালো", "লাল"]);
   } finally {
     await db.product.deleteMany({ where: { name: { startsWith: tag } } });
-    await db.category.deleteMany({ where: { parent: { name: root } } });
+    // MySQL একই টেবিলের সাব-কোয়েরি দিয়ে ডিলিট করতে দেয় না — আগে id বের করে নিই
+    const kids = await db.category.findMany({ where: { parent: { name: root } }, select: { id: true } });
+    await db.category.deleteMany({ where: { id: { in: kids.map((k) => k.id) } } });
     await db.category.deleteMany({ where: { name: root } });
   }
 });

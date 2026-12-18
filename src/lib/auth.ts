@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { can, type Permission } from "./permissions";
+import { can, permList, type Permission } from "./permissions";
 import { clientInfo } from "./request";
 
 const COOKIE = "admin_session";
@@ -87,7 +87,7 @@ export async function currentAdmin(): Promise<AdminUser | null> {
     name: s.user.name,
     email: s.user.email,
     roleName: s.user.role.name,
-    permissions: s.user.role.permissions,
+    permissions: permList(s.user.role.permissions),
     totpEnabled: s.user.totpEnabled,
   };
 }

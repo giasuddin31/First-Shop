@@ -5,13 +5,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     services:
-      postgres:
-        image: postgres:16
-        env: { POSTGRES_USER: shop, POSTGRES_PASSWORD: shop, POSTGRES_DB: shop }
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      mariadb:
+        image: mariadb:11
+        env: { MARIADB_ROOT_PASSWORD: shop, MARIADB_DATABASE: shop }
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
     env:
-      DATABASE_URL: postgresql://shop:shop@localhost:5432/shop?schema=public
+      DATABASE_URL: mysql://root:shop@127.0.0.1:3306/shop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
