@@ -14,7 +14,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const where: Prisma.CustomerWhereInput = {};
-  if (sp.q) where.OR = [{ phone: { contains: sp.q } }, { name: { contains: sp.q, mode: "insensitive" } }];
+  if (sp.q) where.OR = [{ phone: { contains: sp.q } }, { name: { contains: sp.q } }];
   const orderBy: Prisma.CustomerOrderByWithRelationInput = sp.sort === "points" ? { points: "desc" } : { lastOrderAt: "desc" };
   if (sp.district) where.district = sp.district;
   const [list, total, byDistrict, pendingGifts] = await Promise.all([

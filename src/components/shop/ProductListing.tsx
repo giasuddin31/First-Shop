@@ -17,7 +17,7 @@ export default async function ProductListing({ params, categoryId, categoryIds, 
   // ক্যাটাগরি পেজে সাব-ক্যাটাগরির প্রোডাক্টও আসে
   if (categoryId) where.categoryId = categoryIds?.length ? { in: categoryIds } : categoryId;
   else if (catSlug) where.category = { OR: [{ slug: catSlug }, { parent: { slug: catSlug } }] };
-  if (params.q) where.OR = [{ name: { contains: params.q, mode: "insensitive" } }, { nameEn: { contains: params.q, mode: "insensitive" } }, { sku: { contains: params.q, mode: "insensitive" } }];
+  if (params.q) where.OR = [{ name: { contains: params.q } }, { nameEn: { contains: params.q } }, { sku: { contains: params.q } }];
   const min = Number(params.min) || 0;
   const max = Number(params.max) || 0;
   if (min || max) where.price = { ...(min ? { gte: min } : {}), ...(max ? { lte: max } : {}) };

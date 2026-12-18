@@ -2,7 +2,7 @@
 
 বাংলাদেশি ক্যাশ-অন-ডেলিভারি শপের জন্য সম্পূর্ণ ওয়েবসাইট। মালিক কোডে না ঢুকে প্রোডাক্ট, ল্যান্ডিং পেজ, অর্ডার, ট্র্যাকিং সব অ্যাডমিন প্যানেল (`/admin`) থেকে চালাতে পারবেন। স্টুডেন্টরা এই কাঠামো কপি করে নিজের ব্র্যান্ডের সাইট বানাতে পারবে।
 
-**টেকনোলজি:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL · Prisma 7 · Docker + Caddy (ফ্রি SSL)
+**টেকনোলজি:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · MySQL/MariaDB · Prisma 7 · Docker + Caddy (ফ্রি SSL)
 
 ---
 
@@ -84,14 +84,14 @@
 ক্রম অনুযায়ী প্রতিটা কালারের বড় ছবি হয়। যে প্রোডাক্টে আগে থেকে ছবি আছে, সেখানে নতুন ছবি যোগ হয় না।
 কোনো লিংক নামানো না গেলে (ভুল লিংক/মুছে ফেলা ছবি) প্রোডাক্ট ঠিকই যোগ হয়, আর কোন ছবি বাদ গেল তার তালিকা দেখায়।
 
-`data/nitto-songsar-products.xlsx` — শুরুর ২২৮টি প্রোডাক্ট (ক্যাটাগরি বসানো, ছবিসহ)। সার্ভারে লাইভ করার পর অ্যাডমিন থেকে আপলোড করুন,
+`data/nitto-songsar-products.xlsx` — শুরুর ২২৮টি প্রোডাক্ট (ক্যাটাগরি বসানো, ছবিসহ)। `deploy/install.sh` প্রথমবার চালালে এগুলো নিজে থেকেই বসে যায়; হাতে করতে চাইলে অ্যাডমিন থেকে আপলোড করুন,
 অথবা সার্ভারে: `docker compose run --rm migrate npm run import:products -- data/nitto-songsar-products.xlsx`
 
 ## লোকাল কম্পিউটারে চালানো (ডেভেলপারদের জন্য)
 
 ```bash
-# Node 22 আর PostgreSQL লাগবে
-cp .env.example .env          # DATABASE_URL ঠিক করুন
+# Node 22 আর MySQL 8 / MariaDB লাগবে
+cp .env.example .env          # ডাটাবেস (DB_* বা DATABASE_URL) ঠিক করুন
 npm install
 npx prisma migrate dev
 SEED_DEMO=1 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=YourPass12345 npm run db:seed
@@ -111,22 +111,25 @@ GitHub-এ পুশ করলে `.github/workflows/ci.yml` নিজে থে
 
 ## সার্ভারে লাইভ করা (VPS + Docker)
 
+> **Hostinger-এর Premium / Grow / Scale (শেয়ার্ড) হোস্টিং-এ চালাতে চান?** কোনো সার্ভার কমান্ড ছাড়াই hPanel থেকে — সব ধাপ বাংলায়: [HOSTINGER.md](HOSTINGER.md)
+
 **সবচেয়ে সহজ উপায় — এক কমান্ড।** Ubuntu 22.04/24.04 VPS-এ SSH দিয়ে ঢুকে এটা পেস্ট করুন:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/giasuddin31/First-Shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
+curl -fsSL https://raw.githubusercontent.com/giasuddin31/first-shop/main/deploy/install.sh -o install.sh && sudo bash install.sh
 ```
 
 স্ক্রিপ্ট দুটো প্রশ্ন করবে (ডোমেইন — না থাকলে Enter, আর অ্যাডমিন ইমেইল)। তারপর নিজে থেকেই Docker ইনস্টল, কোড নামানো, শক্ত পাসওয়ার্ড বানানো, ফায়ারওয়াল, ডাটাবেস, সাইট, ফ্রি SSL আর প্রতিদিন রাত ৩টার অটো ব্যাকআপ (`/opt/shop/backups`, ১৪ দিন) চালু করবে। শেষে অ্যাডমিন লিংক, ইমেইল ও পাসওয়ার্ড দেখাবে।
 
 - **ডোমেইন পরে যোগ করা:** ডোমেইনের DNS-এ `A` রেকর্ড (`@` ও `www`) সার্ভারের IP-তে দিন, তারপর `sudo bash /opt/shop/deploy/set-domain.sh yourshop.com`
 - **কোড আপডেট:** আবার `sudo bash install.sh` চালান (ডেটা মোছে না)।
+- **অ্যাডমিন পাসওয়ার্ড ভুলে গেলে:** `sudo bash /opt/shop/deploy/reset-admin-password.sh`
 
 হাতে করতে চাইলে: `cp deploy/env.production.example .env` → মান বদলান → `docker compose up -d --build`
 
 **ফায়ারওয়াল:** `ufw allow 22,80,443/tcp && ufw enable` — বাকি সব পোর্ট বন্ধ থাকবে (ডাটাবেস বাইরে থেকে দেখা যায় না)।
 **আপডেট (হাতে):** `cd /opt/shop && git pull && docker compose up -d --build`
-**ব্যাকআপ থেকে ফেরত আনা:** `docker compose exec -T db pg_restore -U shop -d shop --clean < backups/db_<তারিখ>.dump`
+**ব্যাকআপ থেকে ফেরত আনা:** `gunzip -c backups/db_<তারিখ>.sql.gz | docker compose exec -T db sh -c 'mariadb -u shop -p"$MARIADB_PASSWORD" shop'`
 **CDN (ঐচ্ছিক):** ডোমেইন Cloudflare-এ রাখলে ছবি/ফাইল আরও দ্রুত লোড হবে ও বাড়তি ফায়ারওয়াল পাবেন (SSL মোড: Full strict)।
 
 ---

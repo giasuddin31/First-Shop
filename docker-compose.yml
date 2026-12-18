@@ -2,16 +2,17 @@
 # সহজ উপায়: deploy/install.sh চালান, সে নিজেই .env বানায়। হাতে করলে deploy/env.production.example দেখুন
 services:
   db:
-    image: postgres:16-alpine
+    image: mariadb:11
     restart: unless-stopped
     environment:
-      POSTGRES_DB: shop
-      POSTGRES_USER: shop
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      MARIADB_DATABASE: shop
+      MARIADB_USER: shop
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - dbdata:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       retries: 20
 
@@ -19,7 +20,7 @@ services:
   migrate:
     build: { context: ., target: builder }
     environment:
-      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop?schema=public
+      DATABASE_URL: mysql://shop:${DB_PASSWORD}@db:3306/shop
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       UPLOAD_DIR: /app/uploads
@@ -33,7 +34,7 @@ services:
     build: { context: ., target: runner }
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop?schema=public
+      DATABASE_URL: mysql://shop:${DB_PASSWORD}@db:3306/shop
       SITE_URL: ${SITE_URL:?set SITE_URL in .env}
       TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-0}
     volumes:
@@ -56,19 +57,20 @@ services:
 
   # প্রতিদিন রাত ৩টায় (ঢাকা সময়) ডাটাবেস + আপলোড ব্যাকআপ, ১৪ দিনের কপি রাখে
   backup:
-    image: postgres:16-alpine
+    image: mariadb:11
     restart: unless-stopped
     environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      MYSQL_PWD: ${DB_PASSWORD}
       TZ: Asia/Dhaka
     volumes:
       - ./backups:/backups
       - uploads:/uploads:ro
       - ./deploy/backup.sh:/backup.sh:ro
-    entrypoint: ["sh", "-c", "echo '0 3 * * * sh /backup.sh' | crontab - && crond -f"]
+    # mariadb ইমেজে cron নেই — তাই ছোট লুপ: প্রতিদিন রাত ৩টায় (ঢাকা) একবার
+    entrypoint: ["sh", "-c", "while true; do if [ \"$$(date +%H%M)\" = 0300 ]; then sh /backup.sh; sleep 60; fi; sleep 30; done"]
     depends_on: [db]
 
 volumes:
-  pgdata:
+  dbdata:
   uploads:
   caddy_data:

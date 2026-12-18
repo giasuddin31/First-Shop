@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { PERMISSIONS } from "@/lib/permissions";
+import { PERMISSIONS, permList } from "@/lib/permissions";
 import { dateTime } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
@@ -31,7 +31,7 @@ function RoleForm({ r }: { r?: Role }) {
       <input name="name" defaultValue={r?.name} required placeholder="রোলের নাম (যেমন: অর্ডার ম্যানেজার)" className="input" />
       <div className="grid gap-1 sm:grid-cols-2">
         {Object.entries(PERMISSIONS).map(([k, v]) => (
-          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" name="perm" value={k} defaultChecked={r?.permissions.includes(k)} /> {v}</label>
+          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" name="perm" value={k} defaultChecked={permList(r?.permissions).includes(k)} /> {v}</label>
         ))}
       </div>
       <SubmitButton className="btn-primary text-sm">{r ? "রোল আপডেট" : "রোল তৈরি করুন"}</SubmitButton>
@@ -73,8 +73,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
         <div className="space-y-2">
           {roles.map((r) => (
             <details key={r.id} className="rounded-lg border p-3">
-              <summary className="cursor-pointer text-sm"><b>{r.name}</b> <span className="text-gray-500">· {r._count.users} জন · {r.permissions.includes("*") ? "সব অনুমতি" : `${r.permissions.length}টি অনুমতি`}</span></summary>
-              {r.permissions.includes("*") ? <p className="mt-2 text-sm text-gray-600">এই রোলের সব কিছুর অনুমতি আছে — বদলানো যায় না।</p> : (
+              <summary className="cursor-pointer text-sm"><b>{r.name}</b> <span className="text-gray-500">· {r._count.users} জন · {permList(r.permissions).includes("*") ? "সব অনুমতি" : `${permList(r.permissions).length}টি অনুমতি`}</span></summary>
+              {permList(r.permissions).includes("*") ? <p className="mt-2 text-sm text-gray-600">এই রোলের সব কিছুর অনুমতি আছে — বদলানো যায় না।</p> : (
                 <div className="mt-3 border-t pt-3">
                   <RoleForm r={r} />
                   {!r.isSystem && <form action={deleteRole} className="mt-2"><input type="hidden" name="id" value={r.id} /><ConfirmSubmit className="text-xs text-red-600">রোল ডিলিট</ConfirmSubmit></form>}

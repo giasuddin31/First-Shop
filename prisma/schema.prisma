@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 // ───────────── অ্যাডমিন ইউজার, রোল, সেশন ─────────────
@@ -16,7 +16,7 @@ model Role {
   id          String   @id @default(cuid())
   name        String   @unique
   // permission key-এর লিস্ট (src/lib/permissions.ts দেখুন)। "*" = ফুল অ্যাক্সেস
-  permissions String[]
+  permissions Json
   isSystem    Boolean  @default(false)
   users       User[]
   createdAt   DateTime @default(now())
@@ -46,7 +46,7 @@ model Session {
   // 2FA চালু থাকলে পাসওয়ার্ডের পর কোড না দেওয়া পর্যন্ত false
   verified  Boolean  @default(true)
   ip        String?
-  userAgent String?
+  userAgent String? @db.Text
   expiresAt DateTime
   createdAt DateTime @default(now())
 
@@ -70,8 +70,8 @@ model Category {
   name           String
   nameEn         String? // ইংরেজি নাম (খালি = বাংলাটাই)
   slug           String    @unique
-  description    String?
-  image          String?
+  description    String? @db.Text
+  image          String? @db.Text
   // সাইডবারের আইকন (lucide নাম, যেমন "shirt")। না থাকলে ছোট করে ছবি দেখায়
   icon           String?
   // সাব-ক্যাটাগরি হলে মূল ক্যাটাগরি
@@ -81,7 +81,7 @@ model Category {
   sortOrder      Int       @default(0)
   active         Boolean   @default(true)
   seoTitle       String?
-  seoDescription String?
+  seoDescription String? @db.Text
   products       Product[]
   createdAt      DateTime  @default(now())
 
@@ -101,10 +101,10 @@ model Product {
   name             String
   nameEn           String? // ইংরেজি নাম
   slug             String   @unique
-  shortDescription String?
-  shortDescriptionEn String?
-  description      String? // HTML
-  descriptionEn    String? // ইংরেজি বিবরণ (HTML)
+  shortDescription String? @db.Text
+  shortDescriptionEn String? @db.Text
+  description      String? @db.MediumText // HTML
+  descriptionEn    String? @db.MediumText // ইংরেজি বিবরণ (HTML)
   price            Int // টাকা
   compareAtPrice   Int? // MRP / কাটা দাম
   unit             String? // পরিমাণ/ইউনিট, যেমন "৫ লিটার", "১ কেজি"
@@ -122,11 +122,11 @@ model Product {
   costPrice        Int? // কেনা দাম (শুধু অ্যাডমিন দেখে — স্টকের মূল্য হিসাবের জন্য)
   lowStockAlert    Int? // এর নিচে নামলে "স্টক কম" (খালি = সেটিংসের সংখ্যা)
   allowBackorder   Boolean  @default(false)
-  videoUrl         String? // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
+  videoUrl         String? @db.Text // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
   whatsappButton   Boolean  @default(true)
   seoTitle         String?
-  seoDescription   String?
-  ogImage          String?
+  seoDescription   String? @db.Text
+  ogImage          String? @db.Text
 
   images      ProductImage[]
   colors      ProductColor[]
@@ -149,8 +149,8 @@ model ProductImage {
   id        String  @id @default(cuid())
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  url       String
-  alt       String?
+  url       String @db.Text
+  alt       String? @db.Text
   sortOrder Int     @default(0)
 }
 
@@ -161,8 +161,8 @@ model ProductColor {
   name      String
   nameEn    String?
   hex       String? // সোয়াচ রং (যেমন #ff0000)
-  swatch    String? // সোয়াচ ছবি
-  image     String? // কালার ক্লিক করলে বড় ডিসপ্লেতে যে ছবি
+  swatch    String? @db.Text // সোয়াচ ছবি
+  image     String? @db.Text // কালার ক্লিক করলে বড় ডিসপ্লেতে যে ছবি
   sortOrder Int     @default(0)
 }
 
@@ -203,8 +203,8 @@ model Review {
   id        String   @id @default(cuid())
   name      String
   rating    Int      @default(5)
-  text      String
-  image     String?
+  text      String @db.Text
+  image     String? @db.Text
   productId String?
   product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   active    Boolean  @default(true)
@@ -217,13 +217,13 @@ model Banner {
   id          String   @id @default(cuid())
   title       String?
   titleEn     String?
-  subtitle    String?
-  subtitleEn  String?
-  image       String
-  mobileImage String?
-  imageEn       String? // ইংরেজি সাইটের ব্যানার ছবি (ছবিতে বাংলা লেখা থাকলে)
-  mobileImageEn String?
-  link        String?
+  subtitle    String? @db.Text
+  subtitleEn  String? @db.Text
+  image       String @db.Text
+  mobileImage String? @db.Text
+  imageEn       String? @db.Text // ইংরেজি সাইটের ব্যানার ছবি (ছবিতে বাংলা লেখা থাকলে)
+  mobileImageEn String? @db.Text
+  link        String? @db.Text
   buttonText  String?
   buttonTextEn String?
   // "hero" = বড় স্লাইডার, "card" = পাশাপাশি স্ক্রল করা ছোট কার্ড
@@ -241,11 +241,11 @@ model LandingPage {
   id             String           @id @default(cuid())
   title          String
   slug           String           @unique
-  html           String // পেস্ট করা HTML (ভিজুয়াল এডিটরে এডিট হয়)
+  html           String @db.MediumText // পেস্ট করা HTML (ভিজুয়াল এডিটরে এডিট হয়)
   published      Boolean          @default(false)
   seoTitle       String?
-  seoDescription String?
-  ogImage        String?
+  seoDescription String? @db.Text
+  ogImage        String? @db.Text
   checkoutTitle  String?
   products       LandingProduct[]
   orders         Order[]
@@ -302,10 +302,10 @@ model Order {
   status         OrderStatus @default(PENDING)
   customerName   String
   phone          String
-  address        String
+  address        String @db.Text
   district       String
   zone           String
-  notes          String?
+  notes          String? @db.Text
   subtotal       Int
   discount       Int         @default(0)
   deliveryCharge Int
@@ -316,14 +316,14 @@ model Order {
   courierName    String?
   trackingCode   String?
   consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)
-  courierStatus  String? // কুরিয়ারের সর্বশেষ স্ট্যাটাস
+  courierStatus  String? @db.Text // কুরিয়ারের সর্বশেষ স্ট্যাটাস
   courierSyncedAt DateTime?
   // পয়েন্ট: ডেলিভারি হলে কাস্টমারের অ্যাকাউন্টে যোগ হয়
   points         Int         @default(0)
   pointsCredited Boolean     @default(false)
-  adminNote      String?
+  adminNote      String? @db.Text
   ip             String?
-  userAgent      String?
+  userAgent      String? @db.Text
   source         String? // "site" বা "landing:<slug>"
   landingPageId  String?
   landingPage    LandingPage? @relation(fields: [landingPageId], references: [id], onDelete: SetNull)
@@ -347,7 +347,7 @@ model OrderItem {
   productId String?
   product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   name      String
-  image     String?
+  image     String? @db.Text
   color     String?
   size      String?
   unitPrice Int
@@ -355,7 +355,7 @@ model OrderItem {
   discount  Int      @default(0)
   lineTotal Int
   isUpsell  Boolean  @default(false)
-  offerNote String?
+  offerNote String? @db.Text
   points    Int      @default(0) // এই লাইনে কত পয়েন্ট (প্রোডাক্টের পয়েন্ট × পরিমাণ)
   mrp       Int? // অর্ডারের সময় এক পিসের MRP (কাটা দাম) — ছাড়ের হিসাবের জন্য
   costPrice Int? // অর্ডারের সময় এক পিসের কেনা দাম — লাভের হিসাবের জন্য (শুধু অ্যাডমিন)
@@ -365,7 +365,7 @@ model OrderLog {
   id        String   @id @default(cuid())
   orderId   String
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  message   String
+  message   String @db.Text
   userName  String?
   createdAt DateTime @default(now())
 }
@@ -376,7 +376,7 @@ model Customer {
   id           String   @id @default(cuid())
   phone        String   @unique
   name         String
-  address      String?
+  address      String? @db.Text
   district     String?
   ordersCount  Int      @default(0)
   totalSpent   Int      @default(0)
@@ -385,7 +385,7 @@ model Customer {
   points       Int      @default(0) // এখনকার ব্যালান্স
   pointsEarned Int      @default(0) // মোট কত পয়েন্ট পেয়েছে
   passwordHash String?
-  avatar       String? // কাস্টমারের নিজের প্রোফাইল ছবি (/uploads/avatars/...)
+  avatar       String? @db.Text // কাস্টমারের নিজের প্রোফাইল ছবি (/uploads/avatars/...)
   failedLogins Int      @default(0)
   lockedUntil  DateTime?
   pointLogs    PointLog[]
@@ -402,7 +402,7 @@ model PointLog {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   orderId    String?
   delta      Int
-  reason     String
+  reason     String @db.Text
   createdAt  DateTime @default(now())
 
   @@index([customerId, createdAt])
@@ -416,7 +416,7 @@ model CustomerReward {
   name       String
   points     Int
   status     String    @default("PENDING") // PENDING = দেওয়া বাকি, GIVEN = দেওয়া হয়েছে
-  note       String?
+  note       String? @db.Text
   createdAt  DateTime  @default(now())
   givenAt    DateTime?
 
@@ -438,7 +438,7 @@ model AbandonedCheckout {
   visitorId String   @unique
   name      String?
   phone     String?
-  address   String?
+  address   String? @db.Text
   district  String?
   cart      Json
   total     Int      @default(0)
@@ -461,7 +461,7 @@ model BlockedEntry {
   id        String    @id @default(cuid())
   type      BlockType
   value     String
-  reason    String?
+  reason    String? @db.Text
   createdAt DateTime  @default(now())
 
   @@unique([type, value])
@@ -496,10 +496,10 @@ model Page {
   slug           String   @unique
   title          String
   titleEn        String?
-  content        String // HTML
-  contentEn      String? // ইংরেজি লেখা (HTML) — খালি থাকলে বাংলাটাই দেখায়
+  content        String @db.MediumText // HTML
+  contentEn      String? @db.MediumText // ইংরেজি লেখা (HTML) — খালি থাকলে বাংলাটাই দেখায়
   showInFooter   Boolean  @default(true)
-  seoDescription String?
+  seoDescription String? @db.Text
   updatedAt      DateTime @updatedAt
 }
 
@@ -527,7 +527,7 @@ model StockLog {
   delta     Int // + আসা, - যাওয়া
   after     Int // এর পরে স্টক কত
   type      String // ORDER | CANCEL | RESTOCK | ADJUST | EDIT
-  note      String?
+  note      String? @db.Text
   orderId   String?
   userName  String?
   createdAt DateTime @default(now())

@@ -25,3 +25,8 @@ export type Permission = keyof typeof PERMISSIONS;
 export function can(perms: string[], p: Permission) {
   return perms.includes("*") || perms.includes(p);
 }
+
+/** ডাটাবেসে রোলের permissions JSON লিস্ট হিসেবে থাকে — নিরাপদে string[] বানানো */
+export function permList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}

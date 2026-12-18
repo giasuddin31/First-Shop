@@ -1,10 +1,13 @@
 import "server-only";
 import path from "node:path";
+import os from "node:os";
 import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import sharp from "sharp";
 
-export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || "./uploads");
+// "~/shop-uploads" লিখলে হোম ফোল্ডারের ভেতরে — Hostinger-এ সাইট আপডেট (redeploy) করলেও ছবি মোছে না
+const RAW_UPLOAD_DIR = process.env.UPLOAD_DIR || "./uploads";
+export const UPLOAD_DIR = path.resolve(RAW_UPLOAD_DIR.replace(/^~(?=$|[\\/])/, os.homedir()));
 
 const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm" };
 const MAX_IMAGE = 15 * 1024 * 1024;
