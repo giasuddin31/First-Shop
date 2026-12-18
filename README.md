@@ -2,7 +2,7 @@
 
 বাংলাদেশি ক্যাশ-অন-ডেলিভারি শপের জন্য সম্পূর্ণ ওয়েবসাইট। মালিক কোডে না ঢুকে প্রোডাক্ট, ল্যান্ডিং পেজ, অর্ডার, ট্র্যাকিং সব অ্যাডমিন প্যানেল (`/admin`) থেকে চালাতে পারবেন। স্টুডেন্টরা এই কাঠামো কপি করে নিজের ব্র্যান্ডের সাইট বানাতে পারবে।
 
-**টেকনোলজি:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL · Prisma 7 · Docker + Caddy (ফ্রি SSL)
+**টেকনোলজি:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · MySQL/MariaDB · Prisma 7 · Docker + Caddy (ফ্রি SSL)
 
 ---
 
@@ -90,8 +90,8 @@
 ## লোকাল কম্পিউটারে চালানো (ডেভেলপারদের জন্য)
 
 ```bash
-# Node 22 আর PostgreSQL লাগবে
-cp .env.example .env          # DATABASE_URL ঠিক করুন
+# Node 22 আর MySQL 8 / MariaDB লাগবে
+cp .env.example .env          # ডাটাবেস (DB_* বা DATABASE_URL) ঠিক করুন
 npm install
 npx prisma migrate dev
 SEED_DEMO=1 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=YourPass12345 npm run db:seed
@@ -111,7 +111,7 @@ GitHub-এ পুশ করলে `.github/workflows/ci.yml` নিজে থে
 
 ## সার্ভারে লাইভ করা (VPS + Docker)
 
-> **Hostinger থেকে কিনছেন?** কোন প্ল্যান কিনবেন, ডোমেইন কীভাবে জুড়বেন — সব ধাপ বাংলায়: [HOSTINGER.md](HOSTINGER.md)
+> **Hostinger-এর Premium / Grow / Scale (শেয়ার্ড) হোস্টিং-এ চালাতে চান?** কোনো সার্ভার কমান্ড ছাড়াই hPanel থেকে — সব ধাপ বাংলায়: [HOSTINGER.md](HOSTINGER.md)
 
 **সবচেয়ে সহজ উপায় — এক কমান্ড।** Ubuntu 22.04/24.04 VPS-এ SSH দিয়ে ঢুকে এটা পেস্ট করুন:
 
@@ -129,7 +129,7 @@ curl -fsSL https://raw.githubusercontent.com/giasuddin31/first-shop/main/deploy/
 
 **ফায়ারওয়াল:** `ufw allow 22,80,443/tcp && ufw enable` — বাকি সব পোর্ট বন্ধ থাকবে (ডাটাবেস বাইরে থেকে দেখা যায় না)।
 **আপডেট (হাতে):** `cd /opt/shop && git pull && docker compose up -d --build`
-**ব্যাকআপ থেকে ফেরত আনা:** `docker compose exec -T db pg_restore -U shop -d shop --clean < backups/db_<তারিখ>.dump`
+**ব্যাকআপ থেকে ফেরত আনা:** `gunzip -c backups/db_<তারিখ>.sql.gz | docker compose exec -T db sh -c 'mariadb -u shop -p"$MARIADB_PASSWORD" shop'`
 **CDN (ঐচ্ছিক):** ডোমেইন Cloudflare-এ রাখলে ছবি/ফাইল আরও দ্রুত লোড হবে ও বাড়তি ফায়ারওয়াল পাবেন (SSL মোড: Full strict)।
 
 ---

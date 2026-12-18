@@ -13,7 +13,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const u = await requireAdmin("products.view");
   const sp = await searchParams;
   const where: Prisma.ProductWhereInput = {};
-  if (sp.q) where.OR = [{ name: { contains: sp.q, mode: "insensitive" } }, { sku: { contains: sp.q, mode: "insensitive" } }];
+  if (sp.q) where.OR = [{ name: { contains: sp.q } }, { sku: { contains: sp.q } }];
   if (sp.cat) where.categoryId = sp.cat === "none" ? null : sp.cat;
   if (sp.stock === "out") where.AND = [{ trackStock: true }, { stock: { lte: 0 } }];
   const [products, cats] = await Promise.all([

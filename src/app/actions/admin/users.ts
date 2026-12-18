@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 import { generateSecret, verify } from "otplib";
 import { db } from "@/lib/db";
 import { requireAdmin, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth";
-import { PERMISSIONS } from "@/lib/permissions";
+import { PERMISSIONS, permList } from "@/lib/permissions";
 
 const s = (form: FormData, k: string) => String(form.get(k) || "").trim();
 const back = (path: string, m: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(m)}`);
 
 async function fullAccessCount(exceptUserId?: string) {
-  return db.user.count({ where: { active: true, role: { permissions: { has: "*" } }, NOT: exceptUserId ? { id: exceptUserId } : undefined } });
+  const users = await db.user.findMany({ where: { active: true, NOT: exceptUserId ? { id: exceptUserId } : undefined }, select: { role: { select: { permissions: true } } } });
+  return users.filter((u) => permList(u.role.permissions).includes("*")).length;
 }
 
 export async function saveUser(form: FormData) {
@@ -31,7 +32,7 @@ export async function saveUser(form: FormData) {
   if (id) {
     // শেষ ফুল-অ্যাক্সেস অ্যাকাউন্ট বন্ধ/নামিয়ে দেওয়া যাবে না
     const current = await db.user.findUnique({ where: { id }, include: { role: true } });
-    const losingFull = current?.role.permissions.includes("*") && (!active || !role!.permissions.includes("*"));
+    const losingFull = current && permList(current.role.permissions).includes("*") && (!active || !permList(role!.permissions).includes("*"));
     if (losingFull && (await fullAccessCount(id)) === 0) back("/admin/users", "অন্তত একজন ফুল-অ্যাক্সেস ইউজার চালু রাখতে হবে");
     if (id === me.id && !active) back("/admin/users", "নিজের অ্যাকাউন্ট বন্ধ করা যাবে না");
     await db.user.update({
@@ -60,7 +61,7 @@ export async function saveRole(form: FormData) {
   const permissions = form.getAll("perm").map(String).filter((p) => valid.includes(p));
   if (id) {
     const r = await db.role.findUnique({ where: { id } });
-    if (r?.permissions.includes("*")) back("/admin/users", "ফুল অ্যাক্সেস রোল বদলানো যাবে না");
+    if (r && permList(r.permissions).includes("*")) back("/admin/users", "ফুল অ্যাক্সেস রোল বদলানো যাবে না");
     await db.role.update({ where: { id }, data: { name, permissions } });
   } else {
     try {

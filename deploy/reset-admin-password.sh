@@ -12,29 +12,10 @@ EMAIL="$(printf '%s' "${1:-${ADMIN_EMAIL:-}}" | tr 'A-Z' 'a-z' | tr -d '[:space:
 [ -n "$EMAIL" ] || { echo "ব্যবহার: sudo bash deploy/reset-admin-password.sh you@mail.com"; exit 1; }
 NEWPW="Shop$(openssl rand -hex 3)A$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 10)9"
 
-read -r -d '' JS <<'NODE' || true
-import pg from "pg";
-import bcrypt from "bcryptjs";
-const c = new pg.Client({ connectionString: process.env.DATABASE_URL.replace(/\?.*$/, "") });
-await c.connect();
-const hash = await bcrypt.hash(process.env.RESET_PASSWORD, 12);
-const r = await c.query(
-  `UPDATE "User" SET "passwordHash"=$1, "failedAttempts"=0, "lockedUntil"=NULL, "active"=true,
-          "totpEnabled"=false, "totpSecret"=NULL
-    WHERE lower("email")=$2 RETURNING "id"`,
-  [hash, process.env.RESET_EMAIL],
-);
-if (!r.rowCount) { await c.end(); console.error("NOT_FOUND"); process.exit(2); }
-await c.query(`DELETE FROM "Session" WHERE "userId"=$1`, [r.rows[0].id]);
-await c.end();
-NODE
-
-set +e
-docker compose run --rm --no-deps -T -e RESET_EMAIL="$EMAIL" -e RESET_PASSWORD="$NEWPW" migrate node --input-type=module -e "$JS"
-CODE=$?
-set -e
-if [ "$CODE" = 2 ]; then echo "এই ইমেইলে কোনো অ্যাডমিন নেই: $EMAIL"; exit 1; fi
-[ "$CODE" = 0 ] || { echo "পাসওয়ার্ড বদলানো যায়নি (উপরের এরর দেখুন)"; exit 1; }
+# seed স্ক্রিপ্টই রিসেট করে (Hostinger-এও একই পথ — HOSTINGER.md দেখুন)
+OUT="$(docker compose run --rm --no-deps -T -e ADMIN_EMAIL="$EMAIL" -e ADMIN_RESET_PASSWORD="$NEWPW" migrate npm run --silent db:seed 2>&1)" \
+  || { printf '%s\n' "$OUT"; echo "পাসওয়ার্ড বদলানো যায়নি (উপরের এরর দেখুন)"; exit 1; }
+if ! printf '%s' "$OUT" | grep -q "রিসেট হয়েছে"; then echo "এই ইমেইলে কোনো অ্যাডমিন নেই: $EMAIL"; exit 1; fi
 
 if [ "$EMAIL" = "$(printf '%s' "${ADMIN_EMAIL:-}" | tr 'A-Z' 'a-z')" ]; then
   sed -i "s#^ADMIN_PASSWORD=.*#ADMIN_PASSWORD=$NEWPW#" .env

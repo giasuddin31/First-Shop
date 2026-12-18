@@ -24,7 +24,7 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
     const n = Number(sp.q.replace(/^#/, ""));
     where.OR = [
       { phone: { contains: sp.q } },
-      { customerName: { contains: sp.q, mode: "insensitive" } },
+      { customerName: { contains: sp.q } },
       ...(Number.isInteger(n) && n > 0 && n < 2e9 ? [{ number: n }] : []),
     ];
   }

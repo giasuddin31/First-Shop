@@ -9,14 +9,15 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import bcrypt from "bcryptjs";
 import sharp from "sharp";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { databaseUrl } from "./database-url";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PAGES } from "./seed-pages";
 import { fillEnglishPages, PAGES_EN } from "./seed-pages-en";
 import { addDefaultCategories } from "../src/lib/default-categories";
 import { addStarterBanners } from "../src/lib/default-banners";
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+const db = new PrismaClient({ adapter: new PrismaMariaDb(databaseUrl()!) });
 
 const en = (bn: string, e: string) => `${bn} (${e})`;
 const OUTSIDE: [string, string][] = [
@@ -68,6 +69,20 @@ async function main() {
     const password = process.env.ADMIN_PASSWORD || crypto.randomBytes(9).toString("base64url") + "A1";
     await db.user.create({ data: { name: "Owner", email, passwordHash: await bcrypt.hash(password, 12), roleId: full.id } });
     console.log(`\n✅ অ্যাডমিন তৈরি হয়েছে\n   ইমেইল: ${email}\n   পাসওয়ার্ড: ${password}\n   (লগইনের পর পাসওয়ার্ড বদলে 2FA চালু করুন)\n`);
+  } else if (process.env.ADMIN_RESET_PASSWORD && process.env.ADMIN_EMAIL) {
+    // পাসওয়ার্ড ভুলে গেলে (Hostinger): Environment variables-এ ADMIN_EMAIL + ADMIN_RESET_PASSWORD দিয়ে
+    // আবার ডিপ্লয় করুন — লক খুলে, 2FA বন্ধ করে নতুন পাসওয়ার্ড বসবে। কাজ শেষে ADMIN_RESET_PASSWORD মুছে দিন।
+    const email = process.env.ADMIN_EMAIL.toLowerCase();
+    const user = await db.user.findUnique({ where: { email } });
+    if (!user) console.log(`⚠️ ${email} নামে কোনো অ্যাডমিন নেই — পাসওয়ার্ড রিসেট হয়নি`);
+    else {
+      await db.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await bcrypt.hash(process.env.ADMIN_RESET_PASSWORD, 12), failedAttempts: 0, lockedUntil: null, active: true, totpEnabled: false, totpSecret: null },
+      });
+      await db.session.deleteMany({ where: { userId: user.id } });
+      console.log(`✅ ${email}-এর পাসওয়ার্ড রিসেট হয়েছে। এখন ADMIN_RESET_PASSWORD মুছে দিন।`);
+    }
   }
 
   // ডেলিভারি জোন

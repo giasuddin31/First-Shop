@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     const st = sp.get("status");
     if (st && st in STATUS_LABEL) where.status = st as OrderStatus;
     const q = sp.get("q");
-    if (q) where.OR = [{ phone: { contains: q } }, { customerName: { contains: q, mode: "insensitive" } }];
+    if (q) where.OR = [{ phone: { contains: q } }, { customerName: { contains: q } }];
     const from = sp.get("from"), to = sp.get("to");
     if (from || to) where.createdAt = { ...(from ? { gte: new Date(`${from}T00:00:00+06:00`) } : {}), ...(to ? { lt: new Date(new Date(`${to}T00:00:00+06:00`).getTime() + 864e5) } : {}) };
     const orders = await db.order.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000, include: { items: true } });
