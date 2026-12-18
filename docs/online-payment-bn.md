@@ -40,10 +40,10 @@
 
 সাথে `SITE_URL` ঠিক থাকতে হবে (যেমন `https://nittosongsar.com`) — পেমেন্ট শেষে কাস্টমার এই ঠিকানায় ফিরে আসে।
 
-**Hostinger (hPanel-এর Node.js অ্যাপ) হলে:**
-1. hPanel → Websites → আপনার সাইট → Node.js অ্যাপের সেটিংস খুলুন।
-2. **Environment variables** অংশে উপরের তিনটা নাম আর মান যোগ করুন।
-3. Save করে অ্যাপ Restart/Redeploy করুন।
+**Hostinger Premium / Grow / Scale (শেয়ার্ড হোস্টিং, [HOSTINGER.md](../HOSTINGER.md) দিয়ে বসানো) হলে:**
+1. hPanel → শপের Dashboard → বাম মেনু **Environment variables**।
+2. উপরের তিনটা নাম আর মান যোগ করুন (ডাটাবেসের `DB_*` যেখানে দিয়েছিলেন, সেখানেই)।
+3. Save করে **Redeploy** করুন।
 
 **Hostinger VPS (Docker) হলে:**
 1. সার্ভারে প্রজেক্ট ফোল্ডারের `.env` ফাইল খুলুন: `nano .env`
