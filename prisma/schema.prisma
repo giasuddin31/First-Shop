@@ -247,10 +247,24 @@ model LandingPage {
   seoDescription String? @db.Text
   ogImage        String? @db.Text
   checkoutTitle  String?
+  font           String? // বাংলা ফন্ট (খালি = সাইটের ফন্ট)
   products       LandingProduct[]
+  revisions      LandingRevision[]
   orders         Order[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+}
+
+/// ল্যান্ডিং পেজের আগের ভার্সন — প্রতিবার সেভের আগে আগেরটা এখানে রাখা হয় (শেষ ৩০টা)
+model LandingRevision {
+  id            String      @id @default(cuid())
+  landingPageId String
+  landingPage   LandingPage @relation(fields: [landingPageId], references: [id], onDelete: Cascade)
+  html          String      @db.MediumText
+  userName      String?
+  createdAt     DateTime    @default(now())
+
+  @@index([landingPageId, createdAt])
 }
 
 model LandingProduct {
@@ -288,6 +302,7 @@ model DeliveryLocation {
 
 enum OrderStatus {
   PENDING
+  HOLD // ঝুঁকিপূর্ণ (ডেলিভারি রেশিও কম) — কল করে যাচাইয়ের পর কনফার্ম
   CONFIRMED
   SHIPPED
   DELIVERED
@@ -318,6 +333,9 @@ model Order {
   consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)
   courierStatus  String? @db.Text // কুরিয়ারের সর্বশেষ স্ট্যাটাস
   courierSyncedAt DateTime?
+  courierCharge  Int? // কুরিয়ারকে দেওয়া আসল চার্জ (খালি = সেটিংসের আনুমানিক হিসাব) — লাভের হিসাবে লাগে
+  fraudRatio     Int? // অর্ডারের সময় কাস্টমারের ডেলিভারি রেশিও (%)
+  fraudNote      String? @db.Text
   // পয়েন্ট: ডেলিভারি হলে কাস্টমারের অ্যাকাউন্টে যোগ হয়
   points         Int         @default(0)
   pointsCredited Boolean     @default(false)
@@ -534,4 +552,51 @@ model StockLog {
 
   @@index([productId, createdAt])
   @@index([createdAt])
+}
+
+
+// ───────────── লাভ-ক্ষতি: অ্যাড খরচ ও অন্যান্য খরচ ─────────────
+
+/// প্রতিদিনের অ্যাড খরচ — Facebook থেকে অটো আসে, অথবা হাতে লেখা
+model AdSpend {
+  id           String   @id @default(cuid())
+  date         String // YYYY-MM-DD (ঢাকার তারিখ)
+  platform     String   @default("facebook") // facebook | tiktok | google | other
+  accountId    String // অ্যাড অ্যাকাউন্ট (act_...) বা "manual"
+  campaignId   String
+  campaignName String?
+  currency     String   @default("USD")
+  spend        Float // অ্যাকাউন্টের মুদ্রায়
+  source       String   @default("api") // api | manual
+  note         String? @db.Text
+  updatedAt    DateTime @updatedAt
+
+  @@unique([date, accountId, campaignId])
+  @@index([date])
+}
+
+/// অন্যান্য খরচ — প্যাকেজিং, অফিস ভাড়া, বেতন ইত্যাদি
+model Expense {
+  id        String   @id @default(cuid())
+  date      String // YYYY-MM-DD
+  category  String
+  amount    Int
+  note      String? @db.Text
+  userName  String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+/// অর্ডারের আগে ফোন যাচাইয়ের OTP
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
 }

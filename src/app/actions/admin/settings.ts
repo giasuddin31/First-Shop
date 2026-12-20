@@ -15,6 +15,10 @@ const PERM: Record<SettingKey, Permission> = {
   tracking: "tracking.edit",
   home: "content.edit",
   footer: "content.edit",
+  fraud: "blocklist.edit",
+  profit: "profit.view",
+  ads: "ads.manage",
+  integrations: "integrations.manage",
 };
 
 /** ফর্মের ঘরগুলো সেটিংসের key অনুযায়ী পড়ে সেভ করে (checkbox → true/false, সংখ্যা → number) */

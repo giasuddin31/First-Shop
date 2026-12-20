@@ -7,7 +7,8 @@ export type Field =
   | { name: string; label: string; type?: "text" | "number" | "password" | "url" | "color"; hint?: string; placeholder?: string }
   | { name: string; label: string; type: "textarea" | "code"; hint?: string; rows?: number; placeholder?: string }
   | { name: string; label: string; type: "checkbox"; hint?: string }
-  | { name: string; label: string; type: "image"; hint?: string };
+  | { name: string; label: string; type: "image"; hint?: string }
+  | { name: string; label: string; type: "select"; options: [string, string][]; hint?: string };
 
 /** সেটিংস ফর্ম — ঘরের তালিকা দিলেই ফর্ম তৈরি */
 export default function SettingsForm({ settingKey, values, fields, back, title, description }: {
@@ -38,10 +39,12 @@ export default function SettingsForm({ settingKey, values, fields, back, title, 
                 <label className="label">{f.label}</label>
                 {f.type === "textarea" || f.type === "code" ? (
                   <textarea name={f.name} rows={f.rows || 3} defaultValue={String(v ?? "")} placeholder={f.placeholder} className={`input ${f.type === "code" ? "font-mono text-xs" : ""}`} spellCheck={f.type !== "code"} />
+                ) : f.type === "select" ? (
+                  <select name={f.name} defaultValue={String(v ?? "")} className="input">{f.options.map(([val, l]) => <option key={val} value={val}>{l}</option>)}</select>
                 ) : f.type === "color" ? (
                   <input type="color" name={f.name} defaultValue={String(v || "#000000")} className="h-10 w-20 rounded border" />
                 ) : (
-                  <input name={f.name} type={f.type || "text"} defaultValue={String(v ?? "")} placeholder={f.placeholder} className="input" autoComplete="off" />
+                  <input name={f.name} type={f.type || "text"} step={f.type === "number" ? "any" : undefined} defaultValue={String(v ?? "")} placeholder={f.placeholder} className="input" autoComplete="off" />
                 )}
               </>
             )}

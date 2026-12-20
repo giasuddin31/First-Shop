@@ -12,6 +12,7 @@ import { waLink } from "@/components/shop/SocialIcon";
 import { enabledCouriers } from "@/lib/couriers";
 import { getSetting } from "@/lib/settings";
 import { sendToCourier, syncCourierStatus } from "@/app/actions/admin/courier";
+import { setCourierCharge } from "@/app/actions/admin/finance";
 import FraudPanel from "@/components/admin/FraudPanel";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> };
@@ -108,6 +109,8 @@ export default async function OrderDetail({ params, searchParams }: Props) {
                 {o.courierSyncedAt && <div className="text-xs text-gray-500">আপডেট: {dateTime(o.courierSyncedAt)}</div>}
                 {edit && <form action={syncCourierStatus}><input type="hidden" name="id" value={o.id} /><SubmitButton className="btn-outline mt-2 py-1 text-xs">স্ট্যাটাস আপডেট আনুন</SubmitButton></form>}
               </div>
+            ) : o.status === "HOLD" ? (
+              <p className="text-xs text-orange-800">অর্ডারটি হোল্ডে আছে — কাস্টমারকে কল করে যাচাই করুন, তারপর স্ট্যাটাস &quot;কনফার্ম&quot; করে কুরিয়ারে পাঠান।</p>
             ) : couriers.length && edit && o.status !== "CANCELLED" && o.status !== "RETURNED" ? (
               <form action={sendToCourier} className="flex flex-wrap gap-2">
                 <input type="hidden" name="id" value={o.id} />
@@ -116,11 +119,26 @@ export default async function OrderDetail({ params, searchParams }: Props) {
                 <p className="w-full text-xs text-gray-500">COD {taka(o.codCollected ? 0 : o.total)} সহ পার্সেল বুক হবে, অর্ডার &quot;কুরিয়ারে পাঠানো&quot; হয়ে যাবে।</p>
               </form>
             ) : (
-              <p className="text-xs text-gray-500">{couriers.length ? "এই অর্ডার কুরিয়ারে পাঠানো যাবে না।" : "সেটিংস > কুরিয়ারে Steadfast বা Pathao API দিলে এখান থেকে এক ক্লিকে পার্সেল বুক করা যাবে।"}</p>
+              <p className="text-xs text-gray-500">{couriers.length ? "এই অর্ডার কুরিয়ারে পাঠানো যাবে না।" : "সেটিংস > কুরিয়ারে Steadfast, Pathao, RedX, Paperfly বা eCourier API দিলে এখান থেকে এক ক্লিকে পার্সেল বুক করা যাবে।"}</p>
+            )}
+            {edit && (
+              <form action={setCourierCharge} className="mt-3 flex items-end gap-2 border-t pt-3">
+                <input type="hidden" name="id" value={o.id} />
+                <div className="flex-1">
+                  <label className="text-xs text-gray-600">কুরিয়ারের আসল চার্জ (লাভের হিসাবের জন্য)</label>
+                  <input name="courierCharge" type="number" min={0} defaultValue={o.courierCharge ?? ""} placeholder="খালি = আনুমানিক" className="input py-1" />
+                </div>
+                <SubmitButton className="btn-outline py-1 text-xs">সেভ</SubmitButton>
+              </form>
             )}
           </div>
           <div className="card p-4 text-sm">
             <h2 className="mb-2 font-semibold">ফেক অর্ডার যাচাই</h2>
+            {o.fraudRatio != null && (
+              <p className={`mb-2 rounded p-2 font-semibold ${o.fraudRatio < 50 ? "bg-red-50 text-red-700" : o.fraudRatio < 80 ? "bg-amber-50 text-amber-800" : "bg-green-50 text-green-800"}`}>
+                অর্ডারের সময় ডেলিভারি রেশিও: {o.fraudRatio}%{o.fraudNote && <span className="block text-xs font-normal">{o.fraudNote}</span>}
+              </p>
+            )}
             <p>এই নম্বরে আগের অর্ডার: <b>{history.length}টি</b></p>
             <p className="text-green-700">ডেলিভারড: {delivered}টি</p>
             <p className={bad ? "font-semibold text-red-600" : ""}>ক্যান্সেল/রিটার্ন: {bad}টি</p>

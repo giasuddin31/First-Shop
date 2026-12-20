@@ -6,6 +6,16 @@ type W = typeof window & {
   fbq?: (...a: unknown[]) => void;
   gtag?: (...a: unknown[]) => void;
   dataLayer?: unknown[];
+  ttq?: { page: () => void; track: (...a: unknown[]) => void };
+};
+
+// TikTok-এর স্ট্যান্ডার্ড ইভেন্টের নাম
+const TT_NAME: Partial<Record<EventName, string>> = {
+  ViewContent: "ViewContent",
+  AddToCart: "AddToCart",
+  InitiateCheckout: "InitiateCheckout",
+  AddPaymentInfo: "AddPaymentInfo",
+  Purchase: "CompletePayment",
 };
 
 export type TrackItem = { id: string; name?: string; price: number; quantity: number };
@@ -34,6 +44,9 @@ export function ensureVisitorCookies() {
   if (!cookie("vid")) document.cookie = `vid=${newEventId("v")}; path=/; max-age=${year}; samesite=lax`;
   const fbclid = new URLSearchParams(location.search).get("fbclid");
   if (fbclid) document.cookie = `_fbc=fb.1.${Date.now()}.${fbclid}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
+  // TikTok ক্লিক আইডি — সার্ভার-সাইড ইভেন্টে পাঠানো হয়
+  const ttclid = new URLSearchParams(location.search).get("ttclid");
+  if (ttclid && /^[\w.-]{1,200}$/.test(ttclid)) document.cookie = `ttclid=${ttclid}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
 }
 
 export function track(
@@ -59,6 +72,15 @@ export function track(
         };
   try {
     w.fbq?.("track", name, fbData, { eventID: eventId });
+  } catch {}
+
+  try {
+    if (name === "PageView") w.ttq?.page();
+    else if (TT_NAME[name])
+      w.ttq?.track(TT_NAME[name], {
+        contents: items.map((i) => ({ content_id: i.id, content_name: i.name, quantity: i.quantity, price: i.price })),
+        content_type: "product", value, currency: "BDT",
+      }, { event_id: eventId });
   } catch {}
 
   if (name !== "PageView") {

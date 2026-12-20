@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Monitor, Smartphone, Code2, MousePointerClick, Copy, Trash2, ImageUp, Loader2, Undo2 } from "lucide-react";
 import { saveLandingHtml } from "@/app/actions/admin/landing";
 import { uploadFiles } from "./MediaInput";
+import { LANDING_SECTIONS, landingFontCss } from "@/lib/landing-sections";
 
 // এডিটরে থাকা অবস্থায় ল্যান্ডিং-এর স্ক্রিপ্ট বন্ধ রাখা হয়, সেভের সময় আবার আগের মতো করা হয়
 const OFF = 'type="text/lp-off" data-lp-off="1"';
@@ -21,7 +22,7 @@ type Sel = { tag: string; src?: string; alt?: string; href?: string; color?: str
  * Elementor-এর মতো ভিজুয়াল এডিটর:
  * লেখায় ক্লিক করে সরাসরি টাইপ করুন, ছবিতে ক্লিক করে বদলান, লিংক/রং বদলান, সেকশন কপি/ডিলিট করুন।
  */
-export default function LandingEditor({ id, html }: { id: string; html: string }) {
+export default function LandingEditor({ id, html, font }: { id: string; html: string; font?: string | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const selEl = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,6 +80,13 @@ export default function LandingEditor({ id, html }: { id: string; html: string }
     st.setAttribute("data-lp-editor", "");
     st.textContent = EDITOR_CSS;
     d.head.appendChild(st);
+    // বাছাই করা বাংলা ফন্টের প্রিভিউ (সেভের সময় বাদ যায়)
+    const fontCss = landingFontCss(font, "body");
+    if (fontCss) {
+      const wrap = d.createElement("div");
+      wrap.innerHTML = fontCss;
+      wrap.querySelectorAll("link,style").forEach((n) => { n.setAttribute("data-lp-editor", ""); d.head.appendChild(n); });
+    }
     d.body.contentEditable = "true";
     d.body.spellcheck = false;
     d.addEventListener("mouseover", (e) => {
@@ -148,6 +156,24 @@ export default function LandingEditor({ id, html }: { id: string; html: string }
     setUploading(false);
   }
 
+  /** রেডি সেকশন যোগ — কিছু সিলেক্ট করা থাকলে তার সেকশনের পরে, না থাকলে পেজের শেষে */
+  function addSection(sectionHtml: string) {
+    const d = doc();
+    if (!d) return;
+    snapshot();
+    const tpl = d.createElement("template");
+    tpl.innerHTML = sectionHtml;
+    let anchor: Element | null = selEl.current;
+    while (anchor && anchor.parentElement && anchor.parentElement !== d.body) anchor = anchor.parentElement;
+    const nodes = Array.from(tpl.content.childNodes);
+    if (anchor && anchor.parentElement === d.body) anchor.after(...nodes);
+    else d.body.append(...nodes);
+    setDirty(true);
+    const added = nodes.find((n): n is HTMLElement => n instanceof d.defaultView!.HTMLElement && n.tagName !== "STYLE");
+    added?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (added) select(added);
+  }
+
   const parentBlock = () => {
     const el = selEl.current;
     if (el?.parentElement && el.parentElement.tagName !== "BODY") select(el.parentElement);
@@ -194,6 +220,7 @@ export default function LandingEditor({ id, html }: { id: string; html: string }
               <p>• বাটন/লিংকে ক্লিক করে লিংক বদলান।</p>
               <p>• কোনো অংশ কপি বা মুছতে সেটাতে ক্লিক করে নিচের বাটন ব্যবহার করুন।</p>
               <p>• Ctrl+S চাপলেও সেভ হবে।</p>
+              <SectionPicker onAdd={addSection} />
             </div>
           ) : (
             <>
@@ -233,6 +260,7 @@ export default function LandingEditor({ id, html }: { id: string; html: string }
                   ))}
                 </div>
               </div>
+              <SectionPicker onAdd={addSection} after />
               <div className="grid grid-cols-2 gap-2 border-t pt-3">
                 <button onClick={() => mutate((el) => el.after(el.cloneNode(true)))} className="btn-outline py-1.5 text-sm"><Copy size={14} /> কপি</button>
                 <button onClick={() => mutate((el) => el.remove())} className="btn-outline py-1.5 text-sm text-red-600"><Trash2 size={14} /> মুছুন</button>
@@ -241,6 +269,19 @@ export default function LandingEditor({ id, html }: { id: string; html: string }
           )}
         </aside>
       )}
+    </div>
+  );
+}
+
+function SectionPicker({ onAdd, after }: { onAdd: (html: string) => void; after?: boolean }) {
+  return (
+    <div className="border-t pt-3">
+      <p className="mb-2 font-semibold text-gray-900">রেডি সেকশন যোগ করুন{after ? " (এই অংশের পরে)" : ""}</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {LANDING_SECTIONS.map((s) => (
+          <button key={s.key} type="button" onClick={() => onAdd(s.html)} className="rounded border px-2 py-1.5 text-xs hover:border-teal-600 hover:bg-teal-50">+ {s.name}</button>
+        ))}
+      </div>
     </div>
   );
 }

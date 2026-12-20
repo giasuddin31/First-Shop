@@ -4,16 +4,16 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { changeStatus } from "@/lib/orders";
-import { bookParcel, parcelStatus, mapCourierStatus, fraudCheck, type CourierName, type FraudResult } from "@/lib/couriers";
+import { bookParcel, fraudCheck, isCourier, type CourierName, type FraudResult } from "@/lib/couriers";
+import { syncOrder, syncShipped } from "@/lib/courier-sync";
 import { normalizePhone } from "@/lib/format";
-
-const COURIERS: CourierName[] = ["Steadfast", "Pathao"];
 
 async function sendOne(id: string, courier: CourierName, userName: string) {
   const o = await db.order.findUnique({ where: { id }, include: { items: true } });
   if (!o) throw new Error("অর্ডার পাওয়া যায়নি");
   if (o.consignmentId) throw new Error(`#${o.number} আগেই ${o.courierName}-এ পাঠানো হয়েছে`);
   if (o.status === "CANCELLED" || o.status === "RETURNED") throw new Error(`#${o.number} ক্যান্সেল/রিটার্ন অর্ডার`);
+  if (o.status === "HOLD") throw new Error(`#${o.number} হোল্ডে আছে — কল করে যাচাইয়ের পর কনফার্ম করে তারপর পাঠান`);
   const b = await bookParcel(courier, o);
   await db.order.update({
     where: { id },
@@ -30,7 +30,7 @@ export async function sendToCourier(form: FormData) {
   const u = await requireAdmin("orders.edit");
   const id = String(form.get("id"));
   const courier = String(form.get("courier")) as CourierName;
-  if (!COURIERS.includes(courier)) return;
+  if (!isCourier(courier)) return;
   try {
     await sendOne(id, courier, u.name);
   } catch (e) {
@@ -43,7 +43,7 @@ export async function bulkSendToCourier(form: FormData) {
   const u = await requireAdmin("orders.edit");
   const courier = String(form.get("courier")) as CourierName;
   const ids = form.getAll("ids").map(String).slice(0, 100);
-  if (!COURIERS.includes(courier) || !ids.length) redirect("/admin/orders?error=" + encodeURIComponent("কুরিয়ার ও অর্ডার সিলেক্ট করুন"));
+  if (!isCourier(courier) || !ids.length) redirect("/admin/orders?error=" + encodeURIComponent("কুরিয়ার ও অর্ডার সিলেক্ট করুন"));
   let ok = 0;
   const fails: string[] = [];
   for (const id of ids) {
@@ -59,17 +59,6 @@ export async function bulkSendToCourier(form: FormData) {
   redirect(`/admin/orders?status=SHIPPED&saved=1`);
 }
 
-/** কুরিয়ার থেকে সর্বশেষ স্ট্যাটাস এনে অর্ডার আপডেট */
-async function syncOrder(id: string, userName: string) {
-  const o = await db.order.findUnique({ where: { id } });
-  if (!o?.consignmentId || !COURIERS.includes(o.courierName as CourierName)) return null;
-  const status = await parcelStatus(o.courierName as CourierName, o.consignmentId);
-  await db.order.update({ where: { id }, data: { courierStatus: status, courierSyncedAt: new Date() } });
-  const mapped = mapCourierStatus(status);
-  if (mapped && mapped !== o.status) await changeStatus(id, mapped, userName);
-  return status;
-}
-
 export async function syncCourierStatus(form: FormData) {
   const u = await requireAdmin("orders.edit");
   const id = String(form.get("id"));
@@ -83,20 +72,9 @@ export async function syncCourierStatus(form: FormData) {
 
 export async function syncAllShipped() {
   const u = await requireAdmin("orders.edit");
-  const list = await db.order.findMany({ where: { status: "SHIPPED", consignmentId: { not: null } }, orderBy: { courierSyncedAt: "asc" }, take: 100, select: { id: true } });
-  let changed = 0, failed = 0;
-  for (const o of list) {
-    try {
-      const before = await db.order.findUnique({ where: { id: o.id }, select: { status: true } });
-      await syncOrder(o.id, `${u.name} (কুরিয়ার সিঙ্ক)`);
-      const after = await db.order.findUnique({ where: { id: o.id }, select: { status: true } });
-      if (before?.status !== after?.status) changed++;
-    } catch {
-      failed++;
-    }
-  }
+  const r = await syncShipped(`${u.name} (কুরিয়ার সিঙ্ক)`);
   revalidatePath("/admin/orders");
-  redirect(`/admin/orders?status=SHIPPED&error=${encodeURIComponent(`${list.length}টি চেক করা হয়েছে, ${changed}টির স্ট্যাটাস বদলেছে${failed ? `, ${failed}টি ব্যর্থ` : ""}`)}`);
+  redirect(`/admin/orders?status=SHIPPED&error=${encodeURIComponent(`${r.checked}টি চেক করা হয়েছে, ${r.changed}টির স্ট্যাটাস বদলেছে${r.failed ? `, ${r.failed}টি ব্যর্থ` : ""}`)}`);
 }
 
 export async function runFraudCheck(phone: string, force: boolean): Promise<FraudResult[]> {

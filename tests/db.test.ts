@@ -93,6 +93,9 @@ test("কুরিয়ার স্ট্যাটাস ম্যাপিং
   assert.equal(mapCourierStatus("Partial Delivered"), "DELIVERED");
   assert.equal(mapCourierStatus("cancelled"), "RETURNED");
   assert.equal(mapCourierStatus("Returned"), "RETURNED");
+  assert.equal(mapCourierStatus("agent-returning"), "RETURNED");
+  assert.equal(mapCourierStatus("delivery-completed"), "DELIVERED");
+  assert.equal(mapCourierStatus("In Transit"), null);
   assert.equal(mapCourierStatus("in_review"), null);
 });
 

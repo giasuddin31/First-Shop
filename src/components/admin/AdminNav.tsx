@@ -4,12 +4,14 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package, FolderTree, FileCode2, Users, UserX, ShieldBan, Ticket, Truck,
-  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X, Boxes, ReceiptText,
+  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X, Boxes, ReceiptText, TrendingUp, Megaphone, Plug,
 } from "lucide-react";
 import { can, type Permission } from "@/lib/permissions";
 
 const NAV: { href: string; label: string; icon: React.ElementType; perm: Permission }[] = [
   { href: "/admin", label: "ড্যাশবোর্ড ও রিপোর্ট", icon: LayoutDashboard, perm: "dashboard.view" },
+  { href: "/admin/profit", label: "লাভ-ক্ষতি ও খরচ", icon: TrendingUp, perm: "profit.view" },
+  { href: "/admin/ads", label: "অ্যাড অ্যাকাউন্ট", icon: Megaphone, perm: "profit.view" },
   { href: "/admin/reports", label: "বিক্রির রিপোর্ট", icon: ReceiptText, perm: "dashboard.view" },
   { href: "/admin/orders", label: "অর্ডার", icon: ShoppingCart, perm: "orders.view" },
   { href: "/admin/products", label: "প্রোডাক্ট", icon: Package, perm: "products.view" },
@@ -18,14 +20,15 @@ const NAV: { href: string; label: string; icon: React.ElementType; perm: Permiss
   { href: "/admin/landing", label: "ল্যান্ডিং পেজ", icon: FileCode2, perm: "landing.edit" },
   { href: "/admin/customers", label: "কাস্টমার", icon: Users, perm: "customers.view" },
   { href: "/admin/abandoned", label: "অ্যাবান্ডনড চেকআউট", icon: UserX, perm: "customers.view" },
-  { href: "/admin/blocklist", label: "ফেক অর্ডার ব্লক", icon: ShieldBan, perm: "blocklist.edit" },
+  { href: "/admin/blocklist", label: "ফ্রড চেক ও ব্লক", icon: ShieldBan, perm: "blocklist.edit" },
   { href: "/admin/coupons", label: "কুপন / অফার", icon: Ticket, perm: "coupons.edit" },
   { href: "/admin/delivery", label: "ডেলিভারি চার্জ", icon: Truck, perm: "delivery.edit" },
   { href: "/admin/content", label: "হোম: ব্যানার ও রিভিউ", icon: ImageIcon, perm: "content.edit" },
   { href: "/admin/pages", label: "পেজ ও ফুটার", icon: FileText, perm: "content.edit" },
-  { href: "/admin/tracking", label: "ট্র্যাকিং (Pixel/GA4)", icon: BarChart3, perm: "tracking.edit" },
+  { href: "/admin/tracking", label: "ট্র্যাকিং (Pixel/TikTok)", icon: BarChart3, perm: "tracking.edit" },
   { href: "/admin/settings", label: "সেটিংস", icon: Settings, perm: "settings.edit" },
-  { href: "/admin/users", label: "ইউজার ও রোল", icon: UserCog, perm: "users.manage" },
+  { href: "/admin/integrations", label: "ইন্টিগ্রেশন ও অটোমেশন", icon: Plug, perm: "integrations.manage" },
+  { href: "/admin/users", label: "স্টাফ, রোল ও পারমিশন", icon: UserCog, perm: "users.manage" },
 ];
 
 export default function AdminNav({ perms }: { perms: string[] }) {

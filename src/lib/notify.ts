@@ -2,9 +2,42 @@ import "server-only";
 import { getSetting } from "./settings";
 
 type OrderInfo = { number: number; customerName: string; phone: string; total: number; district: string; address: string; items: { name: string; quantity: number }[] };
+type StatusInfo = { number: number; customerName: string; phone: string; total: number; courierName?: string | null; trackingCode?: string | null };
 
-function fill(tpl: string, o: OrderInfo) {
-  return tpl.replace(/\{name\}/g, o.customerName).replace(/\{order\}/g, String(o.number)).replace(/\{total\}/g, String(o.total));
+function fill(tpl: string, o: StatusInfo) {
+  return tpl
+    .replace(/\{name\}/g, o.customerName).replace(/\{order\}/g, String(o.number)).replace(/\{total\}/g, String(o.total))
+    .replace(/\{courier\}/g, o.courierName || "").replace(/\{tracking\}/g, o.trackingCode || "");
+}
+
+/** SMS চালু আর API লিংক দেওয়া আছে কিনা */
+export async function smsReady() {
+  const n = await getSetting("notifications");
+  return !!(n.smsEnabled && n.smsApiUrl);
+}
+
+/** কাস্টমারকে একটা SMS — সফল হলে true */
+export async function sendCustomerSms(to: string, message: string): Promise<boolean> {
+  const n = await getSetting("notifications");
+  if (!n.smsApiUrl) return false;
+  try {
+    return await sendSms(n.smsApiUrl, n.smsApiKey, n.smsSenderId, to, message);
+  } catch (e) {
+    console.error("SMS error", e);
+    return false;
+  }
+}
+
+/** স্ট্যাটাস বদলালে (কনফার্ম / কুরিয়ারে / ডেলিভারড) কাস্টমারকে SMS — সেটিংসে চালু থাকলে */
+export async function notifyStatus(o: StatusInfo, status: string) {
+  const n = await getSetting("notifications");
+  if (!n.smsEnabled || !n.smsApiUrl) return;
+  const tpl =
+    status === "CONFIRMED" && n.smsOnConfirm ? n.smsConfirmTemplate
+    : status === "SHIPPED" && n.smsOnShipped ? n.smsShippedTemplate
+    : status === "DELIVERED" && n.smsOnDelivered ? n.smsDeliveredTemplate
+    : "";
+  if (tpl) await sendCustomerSms(o.phone, fill(tpl, o));
 }
 
 async function sendSms(url: string, key: string, sender: string, to: string, message: string) {
@@ -15,6 +48,7 @@ async function sendSms(url: string, key: string, sender: string, to: string, mes
     .replace("{message}", encodeURIComponent(message));
   const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) console.error("SMS failed", r.status);
+  return r.ok;
 }
 
 /** অর্ডার কনফার্মেশন SMS/ইমেইল — সেটিংসে চালু থাকলেই যাবে (ডিফল্ট বন্ধ) */

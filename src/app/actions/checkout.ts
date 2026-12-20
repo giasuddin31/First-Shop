@@ -10,7 +10,10 @@ import { clientInfo } from "@/lib/request";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { sendServerEvent, trackingContext } from "@/lib/capi";
-import { notifyNewOrder } from "@/lib/notify";
+import { notifyNewOrder, sendCustomerSms, smsReady } from "@/lib/notify";
+import { fraudVerdict } from "@/lib/fraud-rules";
+import { issueOtp, verifyOtp } from "@/lib/otp";
+import { pushOrderToSheet } from "@/lib/integrations";
 import { moveStock } from "@/lib/stock";
 import { asLang, translate } from "@/lib/i18n";
 
@@ -67,15 +70,17 @@ const orderSchema = z.object({
   website: z.string().max(0).optional(), // honeypot — বট ধরার জন্য লুকানো ঘর
   lines: linesSchema.min(1, "কার্ট খালি"),
   landingSlug: z.string().max(100).optional(),
+  otp: z.string().trim().max(10).optional(), // ফোন যাচাইয়ের কোড (সেটিংসে OTP চালু থাকলে)
 });
 
-export type PlaceOrderResult = { ok: true; token: string } | { ok: false; error: string };
+export type PlaceOrderResult = { ok: true; token: string } | { ok: false; error: string; otp?: boolean };
 
 export async function placeOrder(input: z.input<typeof orderSchema>, langInput?: string): Promise<PlaceOrderResult> {
   const lang = asLang(langInput);
   const r = await placeOrderBn(input);
   // অর্ডার বাংলায় সেভ হয়; কাস্টমার ইংরেজিতে থাকলে ভুলের বার্তা ইংরেজিতে
   if (r.ok) return r;
+  if (r.otp) return { ok: false, otp: true, error: translate(lang, r.error) };
   if (lang === "bn") return { ok: false, error: r.error.replace(/^@quote/, "") };
   if (r.error.startsWith("@quote")) {
     const q = await quoteCart(input.lines as CartLineInput[], input.locationId ?? null, input.coupon || null, lang);
@@ -93,10 +98,10 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
   if (!phone) return { ok: false, error: "সঠিক মোবাইল নম্বর দিন (যেমন 01XXXXXXXXX)" };
 
   const { ip, userAgent } = await clientInfo();
-  // বট দিয়ে একসাথে অনেক অর্ডার ঠেকানো: এক IP থেকে ১০ মিনিটে সর্বোচ্চ ৫টা চেষ্টা
-  if (!rateLimit(`order:${ip}`, 5, 600_000))
+  // বট দিয়ে একসাথে অনেক অর্ডার ঠেকানো: এক IP থেকে ১০ মিনিটে সর্বোচ্চ ৮টা চেষ্টা (OTP-তে একটা অর্ডারে ২-৩টা চেষ্টা লাগে)
+  if (!rateLimit(`order:${ip}`, 8, 600_000))
     return { ok: false, error: "খুব বেশি চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" };
-  const { general, checkout } = await getSettings("general", "checkout");
+  const { general, checkout, fraud, notifications } = await getSettings("general", "checkout", "fraud", "notifications");
   const blockedMsg = `দুঃখিত, এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে কল করুন ${general.phone}`;
 
   // ফেক অর্ডার ব্লক — ফোন ও IP
@@ -114,11 +119,38 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
   if ((checkout.maxOrdersPerPhoneDay > 0 && byPhone >= checkout.maxOrdersPerPhoneDay) || (checkout.maxOrdersPerIpDay > 0 && byIp >= checkout.maxOrdersPerIpDay))
     return { ok: false, error: `আপনি ইতিমধ্যে অর্ডার করেছেন। নতুন অর্ডারের জন্য কল করুন ${general.phone}` };
 
+  // একই নম্বর থেকে নির্দিষ্ট মিনিটের মধ্যে আবার অর্ডার (ডুপ্লিকেট) আটকানো
+  if (Number(fraud.duplicateMinutes) > 0) {
+    const dup = await db.order.count({ where: { phone, createdAt: { gte: new Date(Date.now() - Number(fraud.duplicateMinutes) * 60_000) } } });
+    if (dup) return { ok: false, error: `আপনি ইতিমধ্যে অর্ডার করেছেন। নতুন অর্ডারের জন্য কল করুন ${general.phone}` };
+  }
+
   const q = await quoteCart(d.lines, d.locationId, d.coupon || null);
   if (q.errors.length) return { ok: false, error: "@quote" + q.errors[0] };
   if (!q.lines.length) return { ok: false, error: "কার্ট খালি" };
   if (!q.location) return { ok: false, error: "জেলা/এলাকা সিলেক্ট করুন" };
   if (d.coupon && q.couponError) return { ok: false, error: "@quote" + q.couponError };
+
+  // কুরিয়ার রেশিও ফ্রড চেক — খুব কম হলে অর্ডার নেওয়া হয় না, কম হলে হোল্ডে যায়
+  const verdict = await fraudVerdict(phone, fraud);
+  if (verdict?.action === "block") return { ok: false, error: blockedMsg };
+
+  // OTP দিয়ে নম্বর যাচাই (SMS চালু থাকলে)
+  if (notifications.otpEnabled && (await smsReady())) {
+    const known = notifications.otpSkipKnown && (await db.order.count({ where: { phone, status: "DELIVERED" } })) > 0;
+    if (!known) {
+      if (!d.otp) {
+        const issued = await issueOtp(phone);
+        if (!issued.ok) return { ok: false, otp: true, error: issued.error };
+        const sent = await sendCustomerSms(phone, notifications.otpTemplate.replace(/\{code\}/g, issued.code));
+        if (!sent) return { ok: false, error: `কোড পাঠানো যায়নি। অর্ডার করতে কল করুন ${general.phone}` };
+        return { ok: false, otp: true, error: "আপনার মোবাইলে ৪ সংখ্যার কোড পাঠানো হয়েছে, কোডটি লিখুন" };
+      }
+      const v = await verifyOtp(phone, d.otp);
+      if (!v.ok) return { ok: false, otp: true, error: v.error };
+    }
+  }
+  const hold = verdict?.action === "hold";
 
   const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true } }) : null;
   const token = crypto.randomBytes(16).toString("base64url");
@@ -168,8 +200,16 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
           landingPageId: landing?.id ?? null,
           customerId: customer.id,
           points: q.points,
+          status: hold ? "HOLD" : "PENDING",
+          fraudRatio: verdict?.ratio ?? null,
+          fraudNote: verdict?.note || null,
           items: { create: q.lines.map((l) => ({ ...l, costPrice: costs.get(l.productId) ?? null })) },
-          logs: { create: { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" } },
+          logs: {
+            create: [
+              { message: "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" },
+              ...(hold ? [{ message: `ডেলিভারি রেশিও ${verdict!.ratio}% (${verdict!.note}) — নিজে থেকে হোল্ডে রাখা হয়েছে, কল করে যাচাই করুন` }] : []),
+            ],
+          },
         },
         include: { items: true },
       });
@@ -200,6 +240,7 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
       ctx,
     );
     await notifyNewOrder(order);
+    await pushOrderToSheet(order).catch((e) => console.error("Google Sheet", e));
   });
 
   return { ok: true, token };

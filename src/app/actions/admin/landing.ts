@@ -26,12 +26,36 @@ export async function createLanding(form: FormData) {
   redirect(`/admin/landing/${lp.id}?saved=1`);
 }
 
+const KEEP_REVISIONS = 30;
+
+/** সেভের আগে আগের HTML ভার্সন হিসেবে রেখে দেওয়া — শেষ ৩০টা থাকে */
+async function keepRevision(id: string, oldHtml: string, userName: string) {
+  await db.landingRevision.create({ data: { landingPageId: id, html: oldHtml, userName } });
+  const old = await db.landingRevision.findMany({ where: { landingPageId: id }, orderBy: { createdAt: "desc" }, skip: KEEP_REVISIONS, select: { id: true } });
+  if (old.length) await db.landingRevision.deleteMany({ where: { id: { in: old.map((r) => r.id) } } });
+}
+
 export async function saveLandingHtml(id: string, html: string) {
-  await requireAdmin("landing.edit");
+  const u = await requireAdmin("landing.edit");
   if (html.length > 2_000_000) return { error: "HTML অনেক বড়" };
+  const cur = await db.landingPage.findUnique({ where: { id }, select: { html: true } });
+  if (!cur) return { error: "ল্যান্ডিং পেজ পাওয়া যায়নি" };
+  if (cur.html !== html) await keepRevision(id, cur.html, u.name);
   const lp = await db.landingPage.update({ where: { id }, data: { html } });
   revalidatePath(`/lp/${lp.slug}`);
   return { ok: true };
+}
+
+/** আগের ভার্সনে ফেরত — এখনকারটাও ভার্সন হিসেবে থেকে যায়, তাই আবার ফেরা যায় */
+export async function restoreLandingRevision(form: FormData) {
+  const u = await requireAdmin("landing.edit");
+  const rev = await db.landingRevision.findUnique({ where: { id: String(form.get("revisionId")) } });
+  if (!rev) redirect("/admin/landing?error=" + encodeURIComponent("ভার্সন পাওয়া যায়নি"));
+  const cur = await db.landingPage.findUnique({ where: { id: rev.landingPageId }, select: { html: true } });
+  if (cur && cur.html !== rev.html) await keepRevision(rev.landingPageId, cur.html, u.name);
+  const lp = await db.landingPage.update({ where: { id: rev.landingPageId }, data: { html: rev.html } });
+  revalidatePath(`/lp/${lp.slug}`);
+  redirect(`/admin/landing/${lp.id}?saved=1`);
 }
 
 export async function saveLandingSettings(form: FormData) {
@@ -52,6 +76,7 @@ export async function saveLandingSettings(form: FormData) {
       seoDescription: s("seoDescription"),
       ogImage: s("ogImage"),
       checkoutTitle: s("checkoutTitle"),
+      font: s("font"),
       products: { deleteMany: {}, create: products.map((p, i) => ({ ...p, sortOrder: i })) },
     },
   });
@@ -72,7 +97,7 @@ export async function duplicateLanding(form: FormData) {
   const lp = await db.landingPage.create({
     data: {
       title: `${src.title} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "landingPage"), html: src.html,
-      seoTitle: src.seoTitle, seoDescription: src.seoDescription, ogImage: src.ogImage, checkoutTitle: src.checkoutTitle,
+      seoTitle: src.seoTitle, seoDescription: src.seoDescription, ogImage: src.ogImage, checkoutTitle: src.checkoutTitle, font: src.font,
       products: { create: src.products.map(({ productId, sortOrder, preselected }) => ({ productId, sortOrder, preselected })) },
     },
   });

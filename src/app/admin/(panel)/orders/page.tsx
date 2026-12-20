@@ -77,10 +77,12 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
 
       <form action={bulkOrderStatus}>
         {canEdit && (
-          <div className="mb-2 flex items-center gap-2 text-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
             সিলেক্ট করা অর্ডার →
             <select name="status" className="input w-auto py-1">{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <SubmitButton className="btn-outline py-1 text-sm">একসাথে বদলান</SubmitButton>
+            <button formAction="/admin/orders/print" formMethod="get" formTarget="_blank" name="type" value="invoice" className="btn-outline py-1 text-sm">ইনভয়েস প্রিন্ট</button>
+            <button formAction="/admin/orders/print" formMethod="get" formTarget="_blank" name="type" value="label" className="btn-outline py-1 text-sm">লেবেল প্রিন্ট</button>
             {couriers.length > 0 && (
               <>
                 <span className="ml-4">অথবা</span>
@@ -107,6 +109,7 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
                       <div className="font-medium">{o.customerName}</div>
                       <div className="text-gray-600">{o.phone} {blocked.has(o.phone) && <span className="rounded bg-red-600 px-1 text-xs text-white">ব্লকড</span>}</div>
                       <div className="text-xs text-gray-500">{o.district}</div>
+                      {o.fraudRatio != null && <div className={`text-xs font-semibold ${o.fraudRatio < 50 ? "text-red-600" : o.fraudRatio < 80 ? "text-amber-700" : "text-green-700"}`} title={o.fraudNote || ""}>ডেলিভারি রেশিও {o.fraudRatio}%</div>}
                       {h.all > 1 && <div className={`text-xs ${h.bad ? "text-red-600" : "text-gray-500"}`}>মোট {h.all}টি অর্ডার{h.bad ? `, ${h.bad}টি ক্যান্সেল/রিটার্ন` : ""}</div>}
                     </td>
                     <td className="max-w-xs py-3 text-xs">{o.items.map((i, k) => <div key={k}>{i.name}{i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join("/")})` : ""} × {i.quantity}</div>)}</td>

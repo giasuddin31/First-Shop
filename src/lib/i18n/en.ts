@@ -441,4 +441,14 @@ export const EN: Record<string, string> = {
   "প্রাইভেসি পলিসি": "Privacy Policy",
   "শর্তাবলী (Terms & Conditions)": "Terms & Conditions",
   "কাস্টমার ডেটা সুরক্ষা": "Customer Data Protection",
+  // OTP দিয়ে ফোন যাচাই
+  "মোবাইলে আসা কোড": "Code sent to your mobile",
+  "কোড আসেনি? আবার পাঠান": "Didn't get the code? Send again",
+  "আপনার মোবাইলে ৪ সংখ্যার কোড পাঠানো হয়েছে, কোডটি লিখুন": "We sent a 4-digit code to your mobile. Please enter it.",
+  "কোড সঠিক নয়": "The code is not correct",
+  "কোডের মেয়াদ শেষ। আবার কোড নিন।": "The code has expired. Please get a new code.",
+  "অনেকবার ভুল কোড দেওয়া হয়েছে। আবার কোড নিন।": "Too many wrong codes. Please get a new code.",
+  "কোড পাঠানো হয়েছে। ১ মিনিট পর আবার চেষ্টা করুন।": "A code was just sent. Please try again in 1 minute.",
+  "অনেকবার কোড চাওয়া হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।": "Too many code requests. Please try again later.",
+  "কোড পাঠানো যায়নি। অর্ডার করতে কল করুন": "Could not send the code. To order, please call",
 };
