@@ -23,13 +23,13 @@ export type ServerEvent = {
  * Facebook Conversions API (সার্ভার-সাইড) — ব্রাউজার পিক্সেলের সাথে একই eventId পাঠানো হয়,
  * তাই Facebook দুটোকে একটাই ইভেন্ট হিসেবে গোনে (deduplication)।
  */
-export type TrackCtx = { ip: string; userAgent: string; fbp?: string; fbc?: string; vid?: string; ga?: string };
+export type TrackCtx = { ip: string; userAgent: string; fbp?: string; fbc?: string; vid?: string; ga?: string; ttp?: string; ttclid?: string };
 
 /** রিকোয়েস্ট থেকে IP/ব্রাউজার/কুকি তথ্য — after() এর আগে নিয়ে রাখতে হয় */
 export async function trackingContext(): Promise<TrackCtx> {
   const { ip, userAgent } = await clientInfo();
   const jar = await cookies();
-  return { ip, userAgent, fbp: jar.get("_fbp")?.value, fbc: jar.get("_fbc")?.value, vid: jar.get("vid")?.value, ga: jar.get("_ga")?.value };
+  return { ip, userAgent, fbp: jar.get("_fbp")?.value, fbc: jar.get("_fbc")?.value, vid: jar.get("vid")?.value, ga: jar.get("_ga")?.value, ttp: jar.get("_ttp")?.value, ttclid: jar.get("ttclid")?.value };
 }
 
 export async function sendServerEvent(ev: ServerEvent, ctx?: TrackCtx) {
@@ -86,6 +86,48 @@ export async function sendServerEvent(ev: ServerEvent, ctx?: TrackCtx) {
         signal: AbortSignal.timeout(5000),
       }).then(async (r) => {
         if (!r.ok) console.error("CAPI error", r.status, await r.text());
+      }),
+    );
+  }
+
+  // TikTok Events API — ব্রাউজার Pixel-এর সাথে একই event_id, তাই TikTok ডুপ্লিকেট গোনে না
+  const ttName = ev.name === "Purchase" ? "CompletePayment" : ev.name === "PageView" ? null : ev.name;
+  if (ttName && t.tiktokPixelId && t.tiktokAccessToken) {
+    const user: Record<string, unknown> = { ip, user_agent: userAgent };
+    if (c.ttp) user.ttp = c.ttp;
+    if (c.ttclid) user.ttclid = c.ttclid;
+    if (c.vid) user.external_id = sha(c.vid);
+    if (ev.user?.phone) user.phone = sha("+88" + ev.user.phone);
+    const body: Record<string, unknown> = {
+      event_source: "web",
+      event_source_id: t.tiktokPixelId,
+      data: [
+        {
+          event: ttName,
+          event_time: Math.floor(Date.now() / 1000),
+          event_id: ev.eventId,
+          user,
+          page: { url: ev.url },
+          properties: {
+            currency: "BDT",
+            value: ev.value,
+            content_type: "product",
+            contents: ev.contents?.map((x) => ({ content_id: x.id, quantity: x.quantity, price: x.item_price })),
+            order_id: ev.orderId,
+          },
+        },
+      ],
+    };
+    if (t.tiktokTestCode) body.test_event_code = t.tiktokTestCode;
+    tasks.push(
+      fetch("https://business-api.tiktok.com/open_api/v1.3/event/track/", {
+        method: "POST",
+        headers: { "content-type": "application/json", "Access-Token": t.tiktokAccessToken },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      }).then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (!r.ok || (j && j.code !== 0)) console.error("TikTok Events API error", r.status, JSON.stringify(j));
       }),
     );
   }

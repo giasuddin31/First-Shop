@@ -96,7 +96,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
               <div key={o.id} className="card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold">{t("অর্ডার")} #{o.number} <span className="text-xs font-normal text-gray-500">· {dateTime(o.createdAt)}</span></div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLOR[o.status]}`}>{t(STATUS_LABEL[o.status])}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLOR[o.status === "HOLD" ? "PENDING" : o.status]}`}>{t(STATUS_LABEL[o.status === "HOLD" ? "PENDING" : o.status])}</span>
                 </div>
                 <ul className="mt-2 divide-y divide-gray-100 text-sm">
                   {o.items.map((i) => (

@@ -1,6 +1,8 @@
 // প্রতিটা permission key — রোল তৈরির সময় এগুলো থেকে টিক দিয়ে বেছে নেওয়া যায়
 export const PERMISSIONS = {
   "dashboard.view": "ড্যাশবোর্ড ও সেলস রিপোর্ট দেখা",
+  "profit.view": "লাভ-ক্ষতি, অ্যাড খরচ ও অন্যান্য খরচ দেখা/লেখা",
+  "ads.manage": "অ্যাড অ্যাকাউন্ট কানেক্ট ও ক্যাম্পেইন বাছাই",
   "orders.view": "অর্ডার দেখা",
   "orders.edit": "অর্ডার স্ট্যাটাস/তথ্য বদলানো",
   "orders.delete": "অর্ডার ডিলিট",
@@ -18,6 +20,7 @@ export const PERMISSIONS = {
   "tracking.edit": "পিক্সেল/GA4/GTM ট্র্যাকিং সেটিংস",
   "settings.edit": "সাধারণ সেটিংস",
   "users.manage": "ইউজার ও রোল ম্যানেজ",
+  "integrations.manage": "Google Sheets, WooCommerce ইমপোর্ট ও অটোমেশন",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

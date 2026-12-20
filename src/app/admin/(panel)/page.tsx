@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import { taka, STATUS_LABEL, STATUS_COLOR } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import RevenueChart from "@/components/admin/RevenueChart";
+import { todayVsYesterday } from "@/lib/profit";
 
 type SP = Promise<{ from?: string; to?: string; denied?: string }>;
 
@@ -32,7 +33,8 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   const lt = new Date(startOfDhakaDay(to).getTime() + 864e5);
   const valid = { notIn: ["CANCELLED", "RETURNED"] as ("CANCELLED" | "RETURNED")[] };
 
-  const [orders, byStatus, items, pendingCount, abandoned, lowStock] = await Promise.all([
+  const showProfit = can(u.permissions, "profit.view");
+  const [orders, byStatus, items, pendingCount, abandoned, lowStock, holdCount, tvy] = await Promise.all([
     db.order.findMany({ where: { createdAt: { gte, lt } }, select: { total: true, status: true, createdAt: true, district: true, deliveryCharge: true } }),
     db.order.groupBy({ by: ["status"], where: { createdAt: { gte, lt } }, _count: true, _sum: { total: true } }),
     db.orderItem.groupBy({
@@ -45,7 +47,19 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
     db.order.count({ where: { status: "PENDING" } }),
     db.abandonedCheckout.count({ where: { recovered: false, updatedAt: { gte, lt } } }),
     db.product.findMany({ where: { active: true, trackStock: true, stock: { lte: 5 } }, select: { id: true, name: true, stock: true }, take: 10, orderBy: { stock: "asc" } }),
+    db.order.count({ where: { status: "HOLD" } }),
+    todayVsYesterday(),
   ]);
+  const compare = [
+    { label: "আজকের অর্ডার", now: tvy.today.orders, prev: tvy.yesterday.orders, money: false },
+    { label: "আজকের সেল", now: tvy.today.sales, prev: tvy.yesterday.sales, money: true },
+    ...(showProfit
+      ? [
+          { label: "আজকের অ্যাড খরচ", now: tvy.today.ads, prev: tvy.yesterday.ads, money: true, inverse: true },
+          { label: "আজকের নিট লাভ", now: tvy.today.profit, prev: tvy.yesterday.profit, money: true },
+        ]
+      : []),
+  ];
 
   const good = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "RETURNED");
   const revenue = good.reduce((s, o) => s + o.total, 0);
@@ -86,7 +100,31 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
         {[["আজ", today, today], ["৭ দিন", dhakaDate(new Date(Date.now() - 6 * 864e5)), today], ["৩০ দিন", dhakaDate(new Date(Date.now() - 29 * 864e5)), today], ["৯০ দিন", dhakaDate(new Date(Date.now() - 89 * 864e5)), today]].map(([l, f, t]) => (
           <Link key={l} href={`/admin?from=${f}&to=${t}`} className={`rounded-full border px-3 py-1 ${from === f && to === t ? "border-teal-700 bg-teal-700 text-white" : "bg-white"}`}>{l}</Link>
         ))}
+        {holdCount > 0 && <Link href="/admin/orders?status=HOLD" className="ml-auto rounded-full bg-orange-200 px-3 py-1 font-semibold text-orange-900">{holdCount}টি ঝুঁকিপূর্ণ অর্ডার হোল্ডে — কল করে যাচাই করুন →</Link>}
         {pendingCount > 0 && <Link href="/admin/orders?status=PENDING" className="ml-auto rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-800">{pendingCount}টি পেন্ডিং অর্ডার কনফার্ম করা বাকি →</Link>}
+      </div>
+
+      <div className="card mb-4 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">আজ বনাম গতকাল</h2>
+          {showProfit && <Link href="/admin/profit" className="text-sm text-teal-700">পুরো লাভ-ক্ষতির হিসাব →</Link>}
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {compare.map((c) => {
+            const diff = c.now - c.prev;
+            const pct = c.prev ? Math.round((diff / Math.abs(c.prev)) * 100) : null;
+            const good = c.inverse ? diff <= 0 : diff >= 0;
+            return (
+              <div key={c.label} className="rounded-lg bg-gray-50 p-3">
+                <div className="text-sm text-gray-500">{c.label}</div>
+                <div className={`mt-1 text-2xl font-bold ${c.label.includes("লাভ") && c.now < 0 ? "text-red-600" : ""}`}>{c.money ? (c.now < 0 ? `-${taka(-c.now)}` : taka(c.now)) : c.now.toLocaleString()}</div>
+                <div className={`text-xs ${diff === 0 ? "text-gray-500" : good ? "text-green-700" : "text-red-600"}`}>
+                  {diff === 0 ? "গতকালের সমান" : `${diff > 0 ? "▲" : "▼"} ${c.money ? taka(Math.abs(diff)) : Math.abs(diff)}${pct != null ? ` (${Math.abs(pct)}%)` : ""} · গতকাল ${c.money ? (c.prev < 0 ? `-${taka(-c.prev)}` : taka(c.prev)) : c.prev}`}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

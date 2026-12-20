@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions";
 import { csvResponse } from "@/lib/csv";
 import { stockReport, STATUS_TEXT } from "@/lib/stock-report";
 import { salesReport } from "@/lib/sales-report";
+import { profitReport } from "@/lib/profit";
 import { IMPORT_COLUMNS } from "@/lib/product-import";
 import { dateTime, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
@@ -32,6 +33,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
         o.items.map((i) => `${i.name}${i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join("/")})` : ""} x${i.quantity}`).join("; "),
         o.notes || "", STATUS_LABEL[o.status], dateTime(o.createdAt),
       ]),
+    ]);
+  }
+
+  if (kind === "profit" && can(u.permissions, "profit.view")) {
+    const r = await profitReport({ from: sp.get("from"), to: sp.get("to"), group: sp.get("group") });
+    const line = (x: (typeof r.rows)[number], label: string) => [label, x.orders, x.counted, x.cancelled, x.returned, x.sales, x.productCost, x.courier, x.cod, x.returnLoss, x.ads, x.expenses, x.profit];
+    return csvResponse(`profit-${r.from}-to-${r.to}.csv`, [
+      ["Date", "All orders", "Counted orders", "Cancelled", "Returned", "Sales", "Product cost", "Courier", "COD charge", "Return loss", "Ad spend", "Other expenses", "Net profit"],
+      ...r.rows.map((x) => line(x, x.key)),
+      line(r.totals, "TOTAL"),
     ]);
   }
 

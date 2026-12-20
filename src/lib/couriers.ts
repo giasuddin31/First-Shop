@@ -13,7 +13,9 @@ const STEADFAST = process.env.STEADFAST_BASE_URL || "https://portal.packzy.com/a
 const PATHAO_LIVE = "https://api-hermes.pathao.com";
 const PATHAO_SANDBOX = "https://courier-api-sandbox.pathao.com";
 
-export type CourierName = "Steadfast" | "Pathao";
+export const COURIER_NAMES = ["Steadfast", "Pathao", "RedX", "Paperfly", "eCourier", "CarryBee"] as const;
+export type CourierName = (typeof COURIER_NAMES)[number];
+export const isCourier = (s: unknown): s is CourierName => COURIER_NAMES.includes(s as CourierName);
 
 type OrderForCourier = {
   id: string; number: number; customerName: string; phone: string; address: string; district: string;
@@ -141,28 +143,188 @@ async function pathaoStatus(consignmentId: string): Promise<string> {
   return String(s);
 }
 
+// ───────────── RedX ─────────────
+// openapi.redx.com.bd — হেডার API-ACCESS-TOKEN: Bearer <token>; ডেলিভারি এরিয়া আইডি লাগে
+async function redxBase() {
+  const c = await getSetting("courier");
+  if (!c.redxEnabled || !c.redxToken) throw new Error("RedX চালু নেই — সেটিংস > কুরিয়ারে API Token দিন");
+  const base = process.env.REDX_BASE_URL || (c.redxSandbox ? "https://sandbox.redx.com.bd/v1.0.0-beta" : "https://openapi.redx.com.bd/v1.0.0-beta");
+  const token = c.redxToken.startsWith("Bearer ") ? c.redxToken : `Bearer ${c.redxToken}`;
+  return { c, base, headers: { "API-ACCESS-TOKEN": token, "Content-Type": "application/json", Accept: "application/json" } };
+}
+
+async function redxArea(district: string): Promise<{ id: number; name: string }> {
+  const { c, base, headers } = await redxBase();
+  try {
+    const r = await fetch(`${base}/areas?district_name=${encodeURIComponent(district)}`, { headers, signal: AbortSignal.timeout(15000) });
+    const j = await json(r);
+    const a = j?.areas?.[0];
+    if (r.ok && a?.id) return { id: Number(a.id), name: String(a.name) };
+  } catch {}
+  if (c.redxDefaultAreaId) return { id: Number(c.redxDefaultAreaId), name: c.redxDefaultAreaName || district };
+  throw new Error(`RedX: "${district}" এর এরিয়া পাওয়া যায়নি — সেটিংসে ডিফল্ট এরিয়া আইডি দিন`);
+}
+
+async function redxBook(o: OrderForCourier): Promise<Booked> {
+  const { c, base, headers } = await redxBase();
+  const area = await redxArea(o.district);
+  const cod = o.codCollected ? 0 : o.total;
+  const r = await fetch(`${base}/parcel`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      customer_name: o.customerName, customer_phone: o.phone, delivery_area: area.name, delivery_area_id: area.id,
+      customer_address: `${o.address}, ${o.district}`.slice(0, 250), merchant_invoice_id: String(o.number),
+      cash_collection_amount: String(cod), parcel_weight: 500, instruction: o.notes || "", value: String(o.total),
+      ...(c.redxPickupStoreId ? { pickup_store_id: Number(c.redxPickupStoreId) } : {}),
+      parcel_details_json: o.items.map((i) => ({ name: i.name.slice(0, 100), category: "general", value: 0 })),
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const j = await json(r);
+  if (!r.ok || !j?.tracking_id) throw new Error(`RedX: ${j?.message || JSON.stringify(j?.validation_errors || "") || r.status}`);
+  return { consignmentId: String(j.tracking_id), trackingCode: String(j.tracking_id), status: "pickup-pending" };
+}
+
+async function redxStatus(id: string): Promise<string> {
+  const { base, headers } = await redxBase();
+  const r = await fetch(`${base}/parcel/info/${encodeURIComponent(id)}`, { headers, signal: AbortSignal.timeout(15000) });
+  const j = await json(r);
+  const s = j?.parcel?.status;
+  if (!r.ok || !s) throw new Error(`RedX: ${j?.message || r.status}`);
+  return String(s);
+}
+
+// ───────────── Paperfly ─────────────
+// Basic auth (ইউজার/পাসওয়ার্ড) + paperflykey হেডার
+async function paperflyBase() {
+  const c = await getSetting("courier");
+  if (!c.paperflyEnabled || !c.paperflyUsername || !c.paperflyPassword || !c.paperflyKey) throw new Error("Paperfly চালু নেই — সেটিংস > কুরিয়ারে ইউজার, পাসওয়ার্ড ও Paperfly Key দিন");
+  const base = process.env.PAPERFLY_BASE_URL || (c.paperflySandbox ? "https://sandbox.paperfly-bd.com" : "https://api.paperfly.com.bd");
+  return {
+    c, base,
+    headers: { Authorization: "Basic " + Buffer.from(`${c.paperflyUsername}:${c.paperflyPassword}`).toString("base64"), paperflykey: c.paperflyKey, "Content-Type": "application/json", Accept: "application/json" },
+  };
+}
+
+async function paperflyBook(o: OrderForCourier): Promise<Booked> {
+  const { c, base, headers } = await paperflyBase();
+  const r = await fetch(`${base}/OrderPlacement`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      merOrderRef: String(o.number),
+      pickMerchantName: c.paperflyPickupName, pickMerchantAddress: c.paperflyPickupAddress, pickMerchantThana: c.paperflyPickupThana,
+      pickMerchantDistrict: c.paperflyPickupDistrict, pickupMerchantPhone: c.paperflyPickupPhone,
+      productSizeWeight: "standard", productBrief: itemText(o), packagePrice: String(o.codCollected ? 0 : o.total), deliveryOption: "regular",
+      custname: o.customerName, custaddress: o.address.slice(0, 250), customerThana: o.district, customerDistrict: o.district, custPhone: o.phone, max_weight: "1",
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const j = await json(r);
+  const tn = j?.success?.tracking_number ?? j?.tracking_number;
+  if (!r.ok || !tn) throw new Error(`Paperfly: ${j?.error?.message || j?.message || r.status}`);
+  return { consignmentId: String(tn), trackingCode: String(tn), status: "Order placed" };
+}
+
+async function paperflyStatus(id: string): Promise<string> {
+  const { base, headers } = await paperflyBase();
+  const r = await fetch(`${base}/API-Order-Tracking`, { method: "POST", headers, body: JSON.stringify({ ReferenceNumber: id }), signal: AbortSignal.timeout(15000) });
+  const j = await json(r);
+  const t = j?.success?.trackingStatus?.[0] ?? j?.success?.trackingStatus ?? null;
+  // Paperfly প্রতিটা ধাপের সময় দেয় — শেষ যে ধাপে সময় আছে সেটাই স্ট্যাটাস
+  const steps = ["Delivered", "Returned", "Cancelled", "In Transit", "Picked", "Order placed"];
+  const hit = t && typeof t === "object" ? steps.find((k) => (t as Record<string, unknown>)[k] || (t as Record<string, unknown>)[k.replace(/\s/g, "")]) : null;
+  if (!r.ok || !hit) throw new Error(`Paperfly: ${j?.error?.message || j?.message || r.status}`);
+  return hit;
+}
+
+// ───────────── eCourier ─────────────
+// হেডার API-KEY, API-SECRET, USER-ID
+async function ecourierBase() {
+  const c = await getSetting("courier");
+  if (!c.ecourierEnabled || !c.ecourierApiKey || !c.ecourierApiSecret || !c.ecourierUserId) throw new Error("eCourier চালু নেই — সেটিংস > কুরিয়ারে API Key, Secret ও User ID দিন");
+  const base = process.env.ECOURIER_BASE_URL || (c.ecourierSandbox ? "https://staging.ecourier.com.bd/api" : "https://backoffice.ecourier.com.bd/api");
+  return { c, base, headers: { "API-KEY": c.ecourierApiKey, "API-SECRET": c.ecourierApiSecret, "USER-ID": c.ecourierUserId, "Content-Type": "application/json", Accept: "application/json" } };
+}
+
+async function ecourierBook(o: OrderForCourier): Promise<Booked> {
+  const { c, base, headers } = await ecourierBase();
+  if (!c.ecourierPackageCode) throw new Error("eCourier Package Code দিন (সেটিংস > কুরিয়ার)");
+  const r = await fetch(`${base}/order-place`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      recipient_name: o.customerName, recipient_mobile: o.phone, recipient_city: o.district.slice(0, 40), recipient_area: o.district.slice(0, 40),
+      recipient_thana: o.district.slice(0, 40), recipient_address: o.address.slice(0, 250), recipient_zip: "1000", package_code: c.ecourierPackageCode,
+      product_price: o.codCollected ? 0 : o.total, payment_method: "COD", product_id: String(o.number), parcel_detail: itemText(o),
+      number_of_item: o.items.reduce((s, i) => s + i.quantity, 0), actual_product_price: o.total, comments: o.notes || "",
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const j = await json(r);
+  const id = j?.ID ?? j?.id ?? j?.tracking;
+  if (!r.ok || !id || j?.success === false) throw new Error(`eCourier: ${j?.message || JSON.stringify(j?.errors || "") || r.status}`);
+  return { consignmentId: String(id), trackingCode: String(id), status: "Initiated" };
+}
+
+async function ecourierStatus(id: string): Promise<string> {
+  const { base, headers } = await ecourierBase();
+  const r = await fetch(`${base}/track`, { method: "POST", headers, body: JSON.stringify({ ecr: id }), signal: AbortSignal.timeout(15000) });
+  const j = await json(r);
+  const rec = Array.isArray(j?.query_data) ? j.query_data[0] : null;
+  const hist = rec?.status;
+  const last = Array.isArray(hist) ? hist[hist.length - 1]?.status : hist;
+  if (!r.ok || !last) throw new Error(`eCourier: ${j?.message || r.status}`);
+  return String(last);
+}
+
+// ───────────── CarryBee ─────────────
+// CarryBee-এর পাবলিক API ডকুমেন্টেশন পাওয়া যায়নি — কী সেভ রাখা যায়, বুকিং আপাতত CSV দিয়ে
+async function carrybeeBook(): Promise<Booked> {
+  throw new Error("CarryBee-এর API এখনো যুক্ত হয়নি — CarryBee থেকে API ডকুমেন্ট পেলে যোগ করা যাবে। আপাতত অর্ডার লিস্টের CSV দিয়ে বাল্ক আপলোড করুন।");
+}
+
 // ───────────── সাধারণ ─────────────
 export async function enabledCouriers(): Promise<CourierName[]> {
   const c = await getSetting("courier");
   const out: CourierName[] = [];
   if (c.steadfastEnabled && c.steadfastApiKey) out.push("Steadfast");
   if (c.pathaoEnabled && c.pathaoClientId) out.push("Pathao");
+  if (c.redxEnabled && c.redxToken) out.push("RedX");
+  if (c.paperflyEnabled && c.paperflyKey) out.push("Paperfly");
+  if (c.ecourierEnabled && c.ecourierApiKey) out.push("eCourier");
+  if (c.carrybeeEnabled && c.carrybeeClientId) out.push("CarryBee");
   return out;
 }
 
-export function bookParcel(courier: CourierName, o: OrderForCourier) {
-  return courier === "Steadfast" ? steadfastBook(o) : pathaoBook(o);
+export function bookParcel(courier: CourierName, o: OrderForCourier): Promise<Booked> {
+  switch (courier) {
+    case "Steadfast": return steadfastBook(o);
+    case "Pathao": return pathaoBook(o);
+    case "RedX": return redxBook(o);
+    case "Paperfly": return paperflyBook(o);
+    case "eCourier": return ecourierBook(o);
+    case "CarryBee": return carrybeeBook();
+  }
 }
 
-export function parcelStatus(courier: CourierName, consignmentId: string) {
-  return courier === "Steadfast" ? steadfastStatus(consignmentId) : pathaoStatus(consignmentId);
+export function parcelStatus(courier: CourierName, consignmentId: string): Promise<string> {
+  switch (courier) {
+    case "Steadfast": return steadfastStatus(consignmentId);
+    case "Pathao": return pathaoStatus(consignmentId);
+    case "RedX": return redxStatus(consignmentId);
+    case "Paperfly": return paperflyStatus(consignmentId);
+    case "eCourier": return ecourierStatus(consignmentId);
+    case "CarryBee": return Promise.reject(new Error("CarryBee স্ট্যাটাস API যুক্ত হয়নি"));
+  }
 }
 
 /** কুরিয়ারের স্ট্যাটাস → আমাদের অর্ডার স্ট্যাটাস (না মিললে null = বদলাবে না) */
 export function mapCourierStatus(status: string): OrderStatus | null {
   const s = status.toLowerCase().replace(/[\s-]+/g, "_");
-  if (s === "delivered" || s === "partial_delivered") return "DELIVERED";
-  if (s === "cancelled" || s === "return" || s === "returned" || s.startsWith("cancelled_return") || s === "paid_return") return "RETURNED";
+  if (s === "delivered" || s === "partial_delivered" || s === "delivery_completed") return "DELIVERED";
+  if (s === "cancelled" || s === "return" || s === "returned" || s.startsWith("cancelled_return") || s === "paid_return" || s === "agent_returning" || s === "returned_to_merchant" || s === "returned_to_seller") return "RETURNED";
   return null;
 }
 

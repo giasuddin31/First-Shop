@@ -8,6 +8,8 @@ import { currentAdmin } from "@/lib/auth";
 import LandingCheckout from "@/components/shop/LandingCheckout";
 import { CustomCode } from "@/components/shop/TrackingClient";
 import ViewTracker from "@/components/shop/ViewTracker";
+import LandingWidgets from "@/components/shop/LandingWidgets";
+import { landingFontCss } from "@/lib/landing-sections";
 import { SocialIcon, waLink } from "@/components/shop/SocialIcon";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -66,7 +68,8 @@ export default async function LandingPage({ params }: Props) {
     <>
       {!lp.published && <div className="bg-amber-400 p-2 text-center text-sm font-semibold">প্রিভিউ — এই ল্যান্ডিং পেজ এখনো পাবলিশ করা হয়নি</div>}
       <ViewTracker items={products.map((p) => ({ id: p.id, name: p.name, price: p.price, quantity: 1 }))} name={lp.title} />
-      <div className="landing-content" dangerouslySetInnerHTML={{ __html: styles + body }} />
+      <div className="landing-content" dangerouslySetInnerHTML={{ __html: landingFontCss(lp.font) + styles + body }} />
+      <LandingWidgets slug={lp.slug} />
       {scripts && <CustomCode html={scripts} target="body" />}
       <section id="order" className="landing-checkout scroll-mt-4 bg-gray-50 px-4 py-10 font-sans text-gray-900">
         <div className="mx-auto max-w-6xl">

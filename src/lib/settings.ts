@@ -111,6 +111,10 @@ export const DEFAULT_SETTINGS = {
     ga4Id: "",
     ga4ApiSecret: "",
     gtmId: "",
+    // TikTok Pixel + Events API (সার্ভার-সাইড)
+    tiktokPixelId: "",
+    tiktokAccessToken: "",
+    tiktokTestCode: "",
     customHead: "",
     customBody: "",
   },
@@ -129,6 +133,36 @@ export const DEFAULT_SETTINGS = {
     pathaoPassword: "",
     pathaoStoreId: "",
     pathaoItemWeight: 0.5,
+    // RedX (redx.com.bd > Developer API)
+    redxEnabled: false,
+    redxSandbox: false,
+    redxToken: "",
+    redxDefaultAreaId: "",
+    redxDefaultAreaName: "",
+    redxPickupStoreId: "",
+    // Paperfly
+    paperflyEnabled: false,
+    paperflySandbox: false,
+    paperflyUsername: "",
+    paperflyPassword: "",
+    paperflyKey: "",
+    paperflyPickupName: "",
+    paperflyPickupAddress: "",
+    paperflyPickupThana: "",
+    paperflyPickupDistrict: "",
+    paperflyPickupPhone: "",
+    // eCourier
+    ecourierEnabled: false,
+    ecourierSandbox: false,
+    ecourierApiKey: "",
+    ecourierApiSecret: "",
+    ecourierUserId: "",
+    ecourierPackageCode: "",
+    // CarryBee — কী রেখে দেওয়া যায়; পাবলিক API ডক পাওয়া গেলে বুকিং চালু হবে
+    carrybeeEnabled: false,
+    carrybeeClientId: "",
+    carrybeeClientSecret: "",
+    carrybeeStoreId: "",
     // কুরিয়ার ফ্রড চেক — অর্ডার পেজে কাস্টমারের ডেলিভারি রেকর্ড দেখায়
     fraudCheckEnabled: false,
   },
@@ -141,12 +175,60 @@ export const DEFAULT_SETTINGS = {
     smsSenderId: "",
     smsCustomerTemplate: "প্রিয় {name}, আপনার অর্ডার #{order} গ্রহণ করা হয়েছে। মোট: {total} টাকা। ধন্যবাদ!",
     smsAdminPhone: "",
+    // অর্ডার কনফার্ম / কুরিয়ারে পাঠানো / ডেলিভারি হলে কাস্টমারকে SMS
+    smsOnConfirm: false,
+    smsConfirmTemplate: "প্রিয় {name}, আপনার অর্ডার #{order} কনফার্ম করা হয়েছে। শীঘ্রই পাঠানো হবে। মোট: {total} টাকা।",
+    smsOnShipped: false,
+    smsShippedTemplate: "প্রিয় {name}, আপনার অর্ডার #{order} {courier} কুরিয়ারে পাঠানো হয়েছে। ট্র্যাকিং: {tracking}",
+    smsOnDelivered: false,
+    smsDeliveredTemplate: "প্রিয় {name}, আপনার অর্ডার #{order} ডেলিভারি হয়েছে। আমাদের থেকে কেনার জন্য ধন্যবাদ!",
+    // অর্ডারের আগে ফোনে OTP (SMS চালু থাকলে কাজ করবে)
+    otpEnabled: false,
+    otpSkipKnown: true, // আগে ডেলিভারি পাওয়া কাস্টমারের OTP লাগবে না
+    otpTemplate: "{code} আপনার অর্ডার যাচাইয়ের কোড। ৫ মিনিট পর্যন্ত কাজ করবে।",
     emailEnabled: false,
     emailTo: "",
     smtpHost: "",
     smtpPort: 587,
     smtpUser: "",
     smtpPass: "",
+  },
+  fraud: {
+    // কুরিয়ার রেশিও ফ্রড চেক (সেটিংস > কুরিয়ারে Steadfast/Pathao কী লাগবে) + নিজের সাইটের আগের অর্ডার
+    autoHold: false, // রেশিও কম হলে অর্ডার "হোল্ড"-এ যাবে
+    holdBelow: 60, // % এর নিচে হোল্ড
+    autoBlock: false, // রেশিও খুব কম হলে অর্ডারই নেওয়া হবে না
+    blockBelow: 30, // % এর নিচে ব্লক
+    minParcels: 3, // এর কম পার্সেলের রেকর্ড থাকলে নতুন কাস্টমার ধরা হয় (ব্যবস্থা নেওয়া হয় না)
+    useOwnHistory: true, // এই সাইটের আগের ডেলিভারড/রিটার্ন অর্ডারও হিসাবে ধরা
+    duplicateMinutes: 0, // একই নম্বর থেকে এত মিনিটের মধ্যে আবার অর্ডার আটকানো (০ = বন্ধ)
+  },
+  profit: {
+    basis: "valid", // "valid" = ক্যান্সেল/রিটার্ন বাদে সব অর্ডার, "delivered" = শুধু ডেলিভারড
+    courierCost: 0, // প্রতি পার্সেলে কুরিয়ার খরচ (০ = কাস্টমারের দেওয়া ডেলিভারি চার্জকেই খরচ ধরা)
+    codPercent: 1, // COD চার্জ (%) — Steadfast/Pathao সাধারণত ১%
+    returnCost: 60, // রিটার্ন হলে প্রতি পার্সেলে লস (কুরিয়ার চার্জ)
+    expenseCategories: "প্যাকেজিং, অফিস ভাড়া, বেতন, ইন্টারনেট/বিল, অন্যান্য",
+  },
+  ads: {
+    fbAccessToken: "", // System User / লং-লিভড টোকেন (ads_read)
+    fbAdAccounts: "", // কমা দিয়ে: act_123, act_456
+    usdRate: 125, // ১ ডলার = কত টাকা
+    campaignKeyword: "", // শুধু যেসব ক্যাম্পেইনের নামে এই শব্দ আছে (খালি = সব)
+    excludedCampaigns: [] as string[], // বাদ দেওয়া ক্যাম্পেইন আইডি
+    lastSync: "",
+    lastError: "",
+  },
+  integrations: {
+    sheetsEnabled: false,
+    sheetsWebhookUrl: "", // Google Apps Script Web App URL
+    wooUrl: "",
+    wooKey: "",
+    wooSecret: "",
+    cronSecret: "", // অটো কাজের (কুরিয়ার সিঙ্ক, অ্যাড খরচ) গোপন কী
+    cronCourierSync: true,
+    cronAdSync: true,
+    lastCron: "",
   },
 };
 

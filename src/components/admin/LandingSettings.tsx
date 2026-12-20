@@ -5,8 +5,9 @@ import { saveLandingSettings } from "@/app/actions/admin/landing";
 import { SubmitButton } from "./ui";
 import { SingleMedia } from "./MediaInput";
 import { taka } from "@/lib/format";
+import { LANDING_FONTS } from "@/lib/landing-sections";
 
-type LP = { id: string; title: string; slug: string; published: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null; checkoutTitle: string | null; products: { productId: string; preselected: boolean }[] };
+type LP = { id: string; title: string; slug: string; published: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null; checkoutTitle: string | null; font: string | null; products: { productId: string; preselected: boolean }[] };
 
 export default function LandingSettings({ lp, products }: { lp: LP; products: { id: string; name: string; price: number }[] }) {
   const [list, setList] = useState(lp.products);
@@ -40,6 +41,11 @@ export default function LandingSettings({ lp, products }: { lp: LP; products: { 
         <div><label className="label">নাম</label><input name="title" defaultValue={lp.title} className="input" /></div>
         <div><label className="label">URL</label><div className="flex items-center gap-1 text-sm text-gray-500">/lp/<input name="slug" defaultValue={lp.slug} className="input" /></div></div>
         <div><label className="label">চেকআউটের শিরোনাম (ঐচ্ছিক)</label><input name="checkoutTitle" defaultValue={lp.checkoutTitle || ""} placeholder="যেমন: অর্ডার করতে নিচের ফর্মটি পূরণ করুন" className="input" /></div>
+        <div>
+          <label className="label">বাংলা ফন্ট</label>
+          <select name="font" defaultValue={lp.font || ""} className="input">{LANDING_FONTS.map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}</select>
+          <p className="mt-1 text-xs text-gray-500">পুরো ল্যান্ডিং পেজের লেখায় এই ফন্ট বসবে (চেকআউট ফর্ম বাদে)।</p>
+        </div>
         <div><label className="label">SEO টাইটেল</label><input name="seoTitle" defaultValue={lp.seoTitle || ""} className="input" /></div>
         <div><label className="label">SEO ডেসক্রিপশন</label><textarea name="seoDescription" rows={2} defaultValue={lp.seoDescription || ""} className="input" /></div>
         <SingleMedia name="ogImage" label="শেয়ার ইমেজ" defaultValue={lp.ogImage} />

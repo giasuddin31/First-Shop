@@ -128,3 +128,58 @@ test("দোকানের প্রতিটা t(\"...\") লেখার ই
   }
   assert.deepEqual(missing, [], "এই লেখাগুলোর ইংরেজি src/lib/i18n/en.ts-এ দিন");
 });
+
+test("ফ্রড রেশিও: কুরিয়ার + নিজের অর্ডার মিলিয়ে, নতুন কাস্টমারে ব্যবস্থা নেই", async () => {
+  const { combineRatio, decide } = await import("../src/lib/fraud-rules");
+  const c = combineRatio(
+    [
+      { provider: "Steadfast", delivered: 8, deliveryRatio: 80, checkedAt: "" },
+      { provider: "Pathao", delivered: 1, total: 4, checkedAt: "" },
+      { provider: "Bad", error: "x", checkedAt: "" },
+    ],
+    { delivered: 1, returned: 1 },
+  );
+  assert.equal(c.parcels, 10 + 4 + 2);
+  assert.equal(c.ratio, Math.round((10 * 100) / 16));
+  const f = { autoHold: true, holdBelow: 70, autoBlock: true, blockBelow: 30, minParcels: 3, useOwnHistory: true, duplicateMinutes: 0 };
+  assert.equal(decide(63, 16, f), "hold");
+  assert.equal(decide(20, 16, f), "block");
+  assert.equal(decide(90, 16, f), "ok");
+  assert.equal(decide(0, 2, f), "ok"); // রেকর্ড কম — নতুন কাস্টমার
+  assert.equal(decide(null, 0, f), "ok");
+  assert.equal(decide(20, 16, { ...f, autoBlock: false }), "hold");
+});
+
+test("লাভের হিসাব: অ্যাড খরচ ক্যাম্পেইন বাছাই ও ডলার রেট, কুরিয়ার খরচ", async () => {
+  const { adSpendBdt, courierCostOf } = await import("../src/lib/profit");
+  const ads = { fbAccessToken: "", fbAdAccounts: "", usdRate: 120, campaignKeyword: "shop", excludedCampaigns: ["c3"], lastSync: "", lastError: "" };
+  const rows = [
+    { campaignId: "c1", campaignName: "Shop offer", currency: "USD", spend: 10, source: "api" },
+    { campaignId: "c2", campaignName: "Other business", currency: "USD", spend: 50, source: "api" },
+    { campaignId: "c3", campaignName: "Shop retarget", currency: "USD", spend: 5, source: "api" },
+    { campaignId: "m1", campaignName: "TikTok", currency: "BDT", spend: 300, source: "manual" },
+  ];
+  assert.equal(adSpendBdt(rows, ads), 10 * 120 + 300);
+  const p = { basis: "valid", courierCost: 0, codPercent: 1, returnCost: 60, expenseCategories: "" };
+  assert.equal(courierCostOf({ courierCharge: null, deliveryCharge: 70 }, p), 70);
+  assert.equal(courierCostOf({ courierCharge: null, deliveryCharge: 70 }, { ...p, courierCost: 65 }), 65);
+  assert.equal(courierCostOf({ courierCharge: 55, deliveryCharge: 70 }, { ...p, courierCost: 65 }), 55);
+});
+
+test("WooCommerce প্রোডাক্ট → ইমপোর্টের সারি, অ্যাড অ্যাকাউন্ট আইডি", async () => {
+  const { wooToRow } = await import("../src/lib/integrations");
+  const { parseAccounts } = await import("../src/lib/ads");
+  const r = wooToRow({
+    id: 7, name: "T-Shirt &amp; Cap", status: "publish", sku: "", price: "450", regular_price: "600", sale_price: "450",
+    short_description: "<p>Soft cotton</p>", description: "", manage_stock: true, stock_quantity: 12,
+    categories: [{ name: "Fashion" }], images: [{ src: "https://x.com/a.jpg" }], attributes: [{ name: "Color", options: ["Red", "Blue"] }, { name: "Size", options: ["M"] }],
+  }, 2)!;
+  assert.equal(r.price, 450);
+  assert.equal(r.mrp, 600);
+  assert.equal(r.sku, "woo-7");
+  assert.equal(r.stock, 12);
+  assert.deepEqual(r.colors, ["Red", "Blue"]);
+  assert.equal(r.short, "Soft cotton");
+  assert.equal(wooToRow({ id: 1, name: "x", price: "0", regular_price: "", sale_price: "" } as never, 3), null);
+  assert.deepEqual(parseAccounts("act_123, 456 act_123 foo"), ["act_123", "act_456"]);
+});

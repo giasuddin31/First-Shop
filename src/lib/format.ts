@@ -42,6 +42,7 @@ export function dateTime(d: Date | string) {
 
 export const STATUS_LABEL: Record<string, string> = {
   PENDING: "পেন্ডিং",
+  HOLD: "হোল্ড (যাচাই বাকি)",
   CONFIRMED: "কনফার্ম",
   SHIPPED: "কুরিয়ারে পাঠানো",
   DELIVERED: "ডেলিভারড",
@@ -51,6 +52,7 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const STATUS_COLOR: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-800",
+  HOLD: "bg-orange-200 text-orange-900",
   CONFIRMED: "bg-blue-100 text-blue-800",
   SHIPPED: "bg-indigo-100 text-indigo-800",
   DELIVERED: "bg-green-100 text-green-800",

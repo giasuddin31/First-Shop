@@ -43,6 +43,9 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState("");
+  // OTP: সার্ভার কোড পাঠালে কোড লেখার ঘর দেখায়
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState("");
   const [submitting, startSubmit] = useTransition();
   const initiated = useRef(false);
 
@@ -85,8 +88,11 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
     if (!normalizePhone(f.phone)) return setError(t("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01XXXXXXXXX)"));
     if (!f.locationId) return setError(t("জেলা/এলাকা সিলেক্ট করুন"));
     startSubmit(async () => {
-      const r = await placeOrder({ ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug }, t.lang);
-      if (!r.ok) return setError(r.error);
+      const r = await placeOrder({ ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug, otp: otpStep && otp ? otp : undefined }, t.lang);
+      if (!r.ok) {
+        if (r.otp) setOtpStep(true);
+        return setError(r.error);
+      }
       onDone?.();
       router.push(`/thank-you/${r.token}`);
     });
@@ -106,7 +112,7 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
             </div>
             <div>
               <label className="label">{t("মোবাইল নম্বর *")}</label>
-              <input className="input" required inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} onBlur={captureAbandoned} placeholder="01XXXXXXXXX" autoComplete="tel" />
+              <input className="input" required inputMode="tel" value={f.phone} onChange={(e) => { setF({ ...f, phone: e.target.value }); if (otpStep) { setOtpStep(false); setOtp(""); } }} onBlur={captureAbandoned} placeholder="01XXXXXXXXX" autoComplete="tel" />
             </div>
             <div>
               <label className="label">{t("জেলা / এলাকা *")}</label>
@@ -196,7 +202,14 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
           </dl>
 
           {quote?.errors.map((e) => <p key={e} className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800">{e}</p>)}
-          {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {otpStep && (
+            <div className="mt-3 rounded-lg border border-brand/40 bg-brand/5 p-3">
+              <label className="label">{t("মোবাইলে আসা কোড")}</label>
+              <input className="input text-center text-xl tracking-[0.5em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} placeholder="••••" autoFocus />
+              <button type="button" className="mt-1 text-xs text-brand underline" onClick={() => { setOtp(""); setOtpStep(false); }}>{t("কোড আসেনি? আবার পাঠান")}</button>
+            </div>
+          )}
+          {error && <p className={`mt-3 rounded-lg p-3 text-sm ${otpStep && !otp ? "bg-blue-50 text-blue-800" : "bg-red-50 text-red-700"}`}>{error}</p>}
 
           <button disabled={submitting || !lines.length} className="btn-accent mt-4 w-full py-3.5 text-lg">
             {submitting ? <Loader2 className="animate-spin" /> : null} {texts.buttonText} — {taka(total)}
