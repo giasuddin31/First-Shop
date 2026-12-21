@@ -122,6 +122,8 @@ model Product {
   costPrice        Int? // কেনা দাম (শুধু অ্যাডমিন দেখে — স্টকের মূল্য হিসাবের জন্য)
   lowStockAlert    Int? // এর নিচে নামলে "স্টক কম" (খালি = সেটিংসের সংখ্যা)
   allowBackorder   Boolean  @default(false)
+  // চালু থাকলে স্টক কালার × সাইজ অনুযায়ী আলাদা (ProductVariant); stock = সবগুলোর যোগফল
+  variantStock     Boolean  @default(false)
   videoUrl         String? @db.Text // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
   whatsappButton   Boolean  @default(true)
   seoTitle         String?
@@ -139,6 +141,7 @@ model Product {
   orderItems  OrderItem[]
   reviews     Review[]
   stockLogs   StockLog[]
+  variants    ProductVariant[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -173,6 +176,18 @@ model ProductSize {
   name      String
   priceDiff Int     @default(0) // এই সাইজে দাম কম/বেশি হলে
   sortOrder Int     @default(0)
+}
+
+// কালার × সাইজ অনুযায়ী স্টক। কালার/সাইজ না থাকলে আইডি "" (খালি)
+model ProductVariant {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorId   String  @default("")
+  sizeId    String  @default("")
+  stock     Int     @default(0)
+
+  @@unique([productId, colorId, sizeId])
 }
 
 model ProductUpsell {
@@ -375,6 +390,8 @@ model OrderItem {
   image     String? @db.Text
   color     String?
   size      String?
+  colorId   String? // কোন কালার/সাইজ — ক্যান্সেলে সেই ভ্যারিয়েন্টের স্টক ফেরত যায়
+  sizeId    String?
   unitPrice Int
   quantity  Int
   discount  Int      @default(0)

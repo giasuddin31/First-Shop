@@ -92,9 +92,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "ecourierApiSecret", label: "eCourier API-SECRET", type: "password" },
         { name: "ecourierUserId", label: "eCourier USER-ID" },
         { name: "ecourierPackageCode", label: "eCourier Package Code", hint: "eCourier প্যানেলের প্যাকেজ লিস্ট থেকে (যেমন #2416)" },
-        { name: "carrybeeEnabled", label: "CarryBee চালু", type: "checkbox", hint: "CarryBee-এর পাবলিক API ডকুমেন্ট পাওয়া যায়নি — কী সেভ রাখা যাবে, কিন্তু এক ক্লিক বুকিং চালু হবে CarryBee থেকে API ডক পাওয়ার পর। ততদিন অর্ডারের CSV দিয়ে বাল্ক আপলোড করুন।" },
+        { name: "carrybeeEnabled", label: "CarryBee চালু", type: "checkbox", hint: "CarryBee-এর API ডকুমেন্ট পাবলিক না — merchant.carrybee.com থেকে Client ID, Secret, Context নিন আর CarryBee সাপোর্ট থেকে API ডক চেয়ে নিন। কী এখানে সেভ রাখা যায়; ডক পেলে এক ক্লিক বুকিং চালু হবে। ততদিন অর্ডারের CSV দিয়ে বাল্ক আপলোড করুন।" },
         { name: "carrybeeClientId", label: "CarryBee Client ID" },
         { name: "carrybeeClientSecret", label: "CarryBee Client Secret", type: "password" },
+        { name: "carrybeeClientContext", label: "CarryBee Client Context", type: "password" },
         { name: "carrybeeStoreId", label: "CarryBee Store ID" },
         { name: "fraudCheckEnabled", label: "অর্ডার খুললেই কুরিয়ার ফ্রড চেক নিজে থেকে চালাও", type: "checkbox", hint: "বন্ধ থাকলে অর্ডার পেজে 'চেক করুন' চাপলে চেক হবে। Steadfast-এ ফ্রড চেকের সংখ্যা সীমিত, তাই একই নম্বরের ফলাফল ৭ দিন সেভ থাকে।" },
       ]} />

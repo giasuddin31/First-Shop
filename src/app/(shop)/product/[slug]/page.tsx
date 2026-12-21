@@ -25,6 +25,7 @@ const load = (slug: string) =>
       images: { orderBy: { sortOrder: "asc" } },
       colors: { orderBy: { sortOrder: "asc" } },
       sizes: { orderBy: { sortOrder: "asc" } },
+      variants: { select: { colorId: true, sizeId: true, stock: true } },
       upsells: {
         orderBy: { sortOrder: "asc" },
         include: {
@@ -95,6 +96,7 @@ export default async function ProductPage({ params }: Props) {
           sizes: p.sizes.map((s) => ({ id: s.id, name: s.name, priceDiff: s.priceDiff })),
           inStock: !p.trackStock || p.allowBackorder || p.stock > 0,
           lowStock: p.trackStock && p.stock > 0 && p.stock <= 5 ? p.stock : null,
+          variantStock: p.trackStock && p.variantStock && !p.allowBackorder ? Object.fromEntries(p.variants.map((v) => [`${v.colorId}|${v.sizeId}`, v.stock])) : null,
           whatsapp: p.whatsappButton ? general.whatsapp : null,
           upsells: p.upsells
             .filter((u) => u.upsell.active)

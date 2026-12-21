@@ -111,7 +111,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 <td className="text-right">{p.trackStock ? taka(p.saleValue) : "—"}</td>
                 {edit && (
                   <td className="pl-4">
-                    {p.trackStock ? (
+                    {p.trackStock && p.variantStock ? (
+                      <Link href={`/admin/products/${p.id}#variant-stock`} className="text-xs text-teal-700 hover:underline">কালার/সাইজ অনুযায়ী — প্রোডাক্ট পেজে বদলান</Link>
+                    ) : p.trackStock ? (
                       <form action={adjustStock} className="flex items-center gap-1">
                         <input type="hidden" name="id" value={p.id} />
                         <input type="hidden" name="_back" value={back} />

@@ -169,8 +169,8 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
         }
         const baseSlug = slugify(it.unit ? `${it.name} ${it.unit}` : it.name);
         const existing = it.sku
-          ? await tx.product.findFirst({ where: { sku: it.sku }, select: { id: true, stock: true, trackStock: true, _count: { select: { images: true } } } })
-          : await tx.product.findUnique({ where: { slug: baseSlug }, select: { id: true, stock: true, trackStock: true, _count: { select: { images: true } } } });
+          ? await tx.product.findFirst({ where: { sku: it.sku }, select: { id: true, stock: true, trackStock: true, variantStock: true, _count: { select: { images: true } } } })
+          : await tx.product.findUnique({ where: { slug: baseSlug }, select: { id: true, stock: true, trackStock: true, variantStock: true, _count: { select: { images: true } } } });
 
         const data = {
           name: it.name, price: it.price, compareAtPrice: it.mrp, unit: it.unit, active: it.active,
@@ -187,7 +187,8 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
         if (existing) {
           id = existing.id;
           await tx.product.update({ where: { id }, data: it.stock != null ? { ...data, trackStock: true } : data });
-          if (it.stock != null) await setStock(tx, id, it.stock, "ADJUST", { note: "Excel ইমপোর্ট", userName });
+          // কালার/সাইজ অনুযায়ী স্টক রাখা প্রোডাক্টে Excel-এর মোট স্টক বসে না (প্রোডাক্ট পেজ থেকে বদলাতে হয়)
+          if (it.stock != null && !existing.variantStock) await setStock(tx, id, it.stock, "ADJUST", { note: "Excel ইমপোর্ট", userName });
           res.updated++;
         } else {
           let slug = baseSlug;
@@ -203,11 +204,13 @@ export async function importProducts(db: PrismaClient, items: ImportRow[], userN
           res.created++;
         }
         // কালার/সাইজ দেওয়া থাকলে পুরো তালিকা বদলায় (খালি থাকলে আগেরটা থাকে)
-        if (it.colors.length) {
+        // কালার/সাইজ অনুযায়ী স্টক রাখা প্রোডাক্টে তালিকা বদলানো হয় না — বদলালে ভ্যারিয়েন্টের স্টক হারিয়ে যেত
+        const keepVariants = !!existing?.variantStock;
+        if (it.colors.length && !keepVariants) {
           await tx.productColor.deleteMany({ where: { productId: id } });
           await tx.productColor.createMany({ data: it.colors.map((name, i) => ({ productId: id, name: name.slice(0, 60), hex: colorHex(name), sortOrder: i })) });
         }
-        if (it.sizes.length) {
+        if (it.sizes.length && !keepVariants) {
           await tx.productSize.deleteMany({ where: { productId: id } });
           await tx.productSize.createMany({ data: it.sizes.map((name, i) => ({ productId: id, name: name.slice(0, 30), priceDiff: 0, sortOrder: i })) });
         }

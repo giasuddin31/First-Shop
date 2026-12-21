@@ -39,3 +39,28 @@ export async function setStock(
   if (!cur) return null;
   return moveStock(tx, productId, value - cur.stock, type, opts);
 }
+
+/** কালার × সাইজের স্টকের চাবি (কালার/সাইজ না থাকলে খালি) */
+export const variantKey = (colorId?: string | null, sizeId?: string | null) => `${colorId || ""}|${sizeId || ""}`;
+
+/**
+ * কালার/সাইজ অনুযায়ী স্টক বাড়ানো/কমানো — প্রোডাক্টে "সাইজ/কালার অনুযায়ী স্টক" চালু থাকলে।
+ * ভ্যারিয়েন্টের সারি না থাকলে তৈরি হয়; প্রোডাক্টের মোট স্টক আলাদাভাবে moveStock দিয়ে বদলায়।
+ */
+export async function moveVariantStock(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  colorId: string | null | undefined,
+  sizeId: string | null | undefined,
+  delta: number,
+) {
+  if (!delta) return null;
+  const where = { productId_colorId_sizeId: { productId, colorId: colorId || "", sizeId: sizeId || "" } };
+  const v = await tx.productVariant.upsert({
+    where,
+    create: { productId, colorId: colorId || "", sizeId: sizeId || "", stock: delta },
+    update: { stock: { increment: delta } },
+    select: { stock: true },
+  });
+  return v.stock;
+}

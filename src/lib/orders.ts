@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { STATUS_LABEL } from "./format";
 import { syncOrderPoints } from "./points";
-import { moveStock } from "./stock";
+import { moveStock, moveVariantStock } from "./stock";
 import { notifyStatus } from "./notify";
 import type { OrderStatus } from "@/generated/prisma/client";
 
@@ -21,8 +21,14 @@ export async function changeStatus(id: string, status: OrderStatus, userName: st
     if (wasActive !== nowActive) {
       for (const i of o.items) {
         if (!i.productId) continue;
-        const p = await tx.product.findUnique({ where: { id: i.productId }, select: { trackStock: true } });
+        const p = await tx.product.findUnique({ where: { id: i.productId }, select: { trackStock: true, variantStock: true } });
         if (!p?.trackStock) continue;
+        if (p.variantStock) {
+          // পুরনো অর্ডারে শুধু নাম আছে — নাম মিলিয়ে কালার/সাইজ খোঁজা
+          const colorId = i.colorId ?? (i.color ? (await tx.productColor.findFirst({ where: { productId: i.productId, name: i.color }, select: { id: true } }))?.id : null);
+          const sizeId = i.sizeId ?? (i.size ? (await tx.productSize.findFirst({ where: { productId: i.productId, name: i.size }, select: { id: true } }))?.id : null);
+          await moveVariantStock(tx, i.productId, colorId, sizeId, nowActive ? -i.quantity : i.quantity);
+        }
         await moveStock(tx, i.productId, nowActive ? -i.quantity : i.quantity, nowActive ? "ORDER" : "CANCEL", {
           orderId: id, userName, note: `অর্ডার #${o.number}: ${STATUS_LABEL[status]}`,
         });

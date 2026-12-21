@@ -18,6 +18,8 @@ export type PricedLine = {
   image: string | null;
   color: string | null;
   size: string | null;
+  colorId: string | null;
+  sizeId: string | null;
   unitPrice: number;
   quantity: number;
   discount: number;
@@ -78,6 +80,7 @@ export async function quoteCart(
       colors: true,
       sizes: true,
       upsells: true,
+      variants: true,
     },
   }));
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -124,6 +127,8 @@ export async function quoteCart(
       image: color?.image || p.images[0]?.url || null,
       color: color?.name ?? null,
       size: size?.name ?? null,
+      colorId: color?.id ?? null,
+      sizeId: size?.id ?? null,
       unitPrice,
       quantity: l.quantity,
       discount,
@@ -140,6 +145,22 @@ export async function quoteCart(
     if (p.trackStock && !p.allowBackorder && p.stock < q) {
       errors.push(p.stock <= 0 ? tr("\"{name}\" স্টকে নেই", { name: p.name }) : tr("\"{name}\" মাত্র {n}টি স্টকে আছে", { name: p.name, n: p.stock }));
     }
+  }
+
+  // কালার × সাইজ অনুযায়ী স্টক (চালু থাকলে)
+  const qtyByVariant = new Map<string, { p: (typeof products)[number]; line: PricedLine; n: number }>();
+  for (const l of lines) {
+    const p = byId.get(l.productId)!;
+    if (!p.trackStock || !p.variantStock || p.allowBackorder) continue;
+    const k = `${l.productId}|${l.colorId || ""}|${l.sizeId || ""}`;
+    const cur = qtyByVariant.get(k);
+    qtyByVariant.set(k, { p, line: l, n: (cur?.n ?? 0) + l.quantity });
+  }
+  for (const { p, line, n } of qtyByVariant.values()) {
+    const have = p.variants.find((v) => v.colorId === (line.colorId || "") && v.sizeId === (line.sizeId || ""))?.stock ?? 0;
+    if (have >= n) continue;
+    const name = [p.name, line.color, line.size].filter(Boolean).join(" — ");
+    errors.push(have <= 0 ? tr("\"{name}\" স্টকে নেই", { name }) : tr("\"{name}\" মাত্র {n}টি স্টকে আছে", { name, n: have }));
   }
 
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);

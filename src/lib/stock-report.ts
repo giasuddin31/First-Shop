@@ -16,7 +16,7 @@ export async function stockReport(f: StockFilter) {
   const [products, sold, cats] = await Promise.all([
     db.product.findMany({
       select: {
-        id: true, name: true, sku: true, unit: true, price: true, costPrice: true, stock: true, trackStock: true, lowStockAlert: true,
+        id: true, name: true, sku: true, unit: true, price: true, costPrice: true, stock: true, trackStock: true, variantStock: true, lowStockAlert: true,
         active: true, categoryId: true, category: { select: { name: true, parent: { select: { name: true } } } },
         images: { take: 1, orderBy: { sortOrder: "asc" }, select: { url: true } },
       },

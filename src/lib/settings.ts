@@ -166,6 +166,7 @@ export const DEFAULT_SETTINGS = {
     carrybeeEnabled: false,
     carrybeeClientId: "",
     carrybeeClientSecret: "",
+    carrybeeClientContext: "",
     carrybeeStoreId: "",
     // কুরিয়ার ফ্রড চেক — অর্ডার পেজে কাস্টমারের ডেলিভারি রেকর্ড দেখায়
     fraudCheckEnabled: false,

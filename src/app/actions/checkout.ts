@@ -14,7 +14,7 @@ import { notifyNewOrder, sendCustomerSms, smsReady } from "@/lib/notify";
 import { fraudVerdict } from "@/lib/fraud-rules";
 import { issueOtp, verifyOtp } from "@/lib/otp";
 import { pushOrderToSheet } from "@/lib/integrations";
-import { moveStock } from "@/lib/stock";
+import { moveStock, moveVariantStock, variantKey } from "@/lib/stock";
 import { asLang, translate } from "@/lib/i18n";
 import { onlinePaymentEnabled, startPayment } from "@/lib/sslcommerz";
 
@@ -171,11 +171,26 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
       const qty = new Map<string, number>();
       const tracked: [string, number][] = [];
       for (const l of q.lines) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
+      // কালার × সাইজ অনুযায়ী স্টক রাখা প্রোডাক্টে কোন ভ্যারিয়েন্ট থেকে কত যাবে
+      const variantQty = new Map<string, { pid: string; colorId: string | null; sizeId: string | null; label: string; n: number }>();
       for (const [pid, n] of qty) {
-        const p = await tx.product.findUnique({ where: { id: pid }, select: { trackStock: true, allowBackorder: true, stock: true, name: true } });
+        const p = await tx.product.findUnique({ where: { id: pid }, select: { trackStock: true, allowBackorder: true, stock: true, name: true, variantStock: true } });
         if (!p?.trackStock) continue;
         if (!p.allowBackorder && p.stock < n) throw new Error(`"${p.name}" পর্যাপ্ত স্টকে নেই`);
         tracked.push([pid, n]);
+        if (!p.variantStock) continue;
+        for (const l of q.lines.filter((x) => x.productId === pid)) {
+          const k = variantKey(l.colorId, l.sizeId) + "|" + pid;
+          const cur = variantQty.get(k);
+          variantQty.set(k, { pid, colorId: l.colorId, sizeId: l.sizeId, label: [p.name, l.color, l.size].filter(Boolean).join(" — "), n: (cur?.n ?? 0) + l.quantity });
+        }
+        if (!p.allowBackorder) {
+          for (const v of variantQty.values()) {
+            if (v.pid !== pid) continue;
+            const row = await tx.productVariant.findUnique({ where: { productId_colorId_sizeId: { productId: pid, colorId: v.colorId || "", sizeId: v.sizeId || "" } }, select: { stock: true } });
+            if ((row?.stock ?? 0) < v.n) throw new Error(`"${v.label}" পর্যাপ্ত স্টকে নেই`);
+          }
+        }
       }
       if (q.coupon) await tx.coupon.update({ where: { code: q.coupon.code }, data: { usedCount: { increment: 1 } } });
 
@@ -222,6 +237,7 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
         include: { items: true },
       });
       for (const [pid, n] of tracked) await moveStock(tx, pid, -n, "ORDER", { orderId: o.id, note: `অর্ডার #${o.number}` });
+      for (const v of variantQty.values()) await moveVariantStock(tx, v.pid, v.colorId, v.sizeId, -v.n);
       if (vid) await tx.abandonedCheckout.updateMany({ where: { visitorId: vid }, data: { recovered: true } });
       await tx.abandonedCheckout.updateMany({ where: { phone, recovered: false }, data: { recovered: true } });
       return o;
