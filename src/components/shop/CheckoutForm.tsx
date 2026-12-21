@@ -22,11 +22,13 @@ export type CheckoutLine = {
   upsellOf: string | null;
 };
 export type Location = { id: string; name: string; zone: string; charge: number };
+/** online = অনলাইন পেমেন্ট (SSLCommerz) অপশন দেখাবে কি না — সার্ভার ঠিক করে */
+export type CheckoutTexts = { title: string; buttonText: string; note: string; online?: boolean; onlineNote?: string };
 
 type Props = {
   lines: CheckoutLine[];
   locations: Location[];
-  texts: { title: string; buttonText: string; note: string };
+  texts: CheckoutTexts;
   onQty?: (key: string, q: number) => void;
   onRemove?: (key: string) => void;
   onDone?: () => void;
@@ -39,6 +41,7 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
   const router = useRouter();
   const t = useT();
   const [f, setF] = useState({ name: "", phone: "", address: "", locationId: "", notes: "", website: "" });
+  const [payment, setPayment] = useState<"COD" | "ONLINE">("COD");
   const [coupon, setCoupon] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -88,13 +91,18 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
     if (!normalizePhone(f.phone)) return setError(t("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01XXXXXXXXX)"));
     if (!f.locationId) return setError(t("জেলা/এলাকা সিলেক্ট করুন"));
     startSubmit(async () => {
-      const r = await placeOrder({ ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug, otp: otpStep && otp ? otp : undefined }, t.lang);
+      const r = await placeOrder(
+        { ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug, otp: otpStep && otp ? otp : undefined, payment: texts.online ? payment : "COD" },
+        t.lang,
+      );
       if (!r.ok) {
         if (r.otp) setOtpStep(true);
         return setError(r.error);
       }
       onDone?.();
-      router.push(`/thank-you/${r.token}`);
+      // অনলাইন পেমেন্ট: SSLCommerz-এর পেজে (bKash/Nagad/কার্ড), শেষে থ্যাংক-ইউ পেজে ফিরে আসবে
+      if (r.payUrl) window.location.href = r.payUrl;
+      else router.push(`/thank-you/${r.token}`);
     });
   }
 
@@ -136,9 +144,17 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
             {/* বটদের জন্য ফাঁদ — মানুষ এটা দেখবে না */}
             <input tabIndex={-1} autoComplete="off" className="hidden" aria-hidden name="website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
           </div>
-          <div className="mt-5 rounded-lg bg-gray-50 p-3 text-sm">
-            <div className="flex items-center gap-2 font-semibold"><input type="radio" checked readOnly className="accent-[var(--brand)]" /> {t("ক্যাশ অন ডেলিভারি")}</div>
-            <p className="mt-1 pl-6 text-gray-600">{texts.note}</p>
+          <div className="mt-5 space-y-2 text-sm">
+            <label className={`block cursor-pointer rounded-lg border p-3 ${payment === "COD" || !texts.online ? "border-brand bg-gray-50" : "border-gray-200"}`}>
+              <div className="flex items-center gap-2 font-semibold"><input type="radio" name="payment" checked={payment === "COD" || !texts.online} onChange={() => setPayment("COD")} className="accent-[var(--brand)]" /> {t("ক্যাশ অন ডেলিভারি")}</div>
+              <p className="mt-1 pl-6 text-gray-600">{texts.note}</p>
+            </label>
+            {texts.online && (
+              <label className={`block cursor-pointer rounded-lg border p-3 ${payment === "ONLINE" ? "border-brand bg-gray-50" : "border-gray-200"}`}>
+                <div className="flex items-center gap-2 font-semibold"><input type="radio" name="payment" checked={payment === "ONLINE"} onChange={() => setPayment("ONLINE")} className="accent-[var(--brand)]" /> {t("অনলাইন পেমেন্ট (bKash / Nagad / Rocket / কার্ড)")}</div>
+                {texts.onlineNote && <p className="mt-1 pl-6 text-gray-600">{texts.onlineNote}</p>}
+              </label>
+            )}
           </div>
         </div>
       </div>

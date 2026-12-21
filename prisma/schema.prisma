@@ -326,8 +326,15 @@ model Order {
   deliveryCharge Int
   total          Int
   couponCode     String?
-  paymentMethod  String      @default("COD")
+  paymentMethod  String      @default("COD") // "COD" বা "SSLCOMMERZ" (অনলাইন পেমেন্ট)
   codCollected   Boolean     @default(false)
+  // অনলাইন পেমেন্ট: UNPAID → PENDING (গেটওয়েতে গেছে) → PAID / FAILED / CANCELLED
+  paymentStatus  String      @default("UNPAID")
+  paymentTxnId   String?     @unique // আমাদের দেওয়া tran_id (প্রতি চেষ্টায় নতুন)
+  paymentRef     String?     // গেটওয়ের val_id / ব্যাংক ট্রানজ্যাকশন আইডি
+  paymentVia     String?     // bKash / Nagad / VISA ইত্যাদি (গেটওয়ে যা জানায়)
+  paidAmount     Int?
+  paidAt         DateTime?
   courierName    String?
   trackingCode   String?
   consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)

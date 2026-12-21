@@ -11,6 +11,7 @@ import ViewTracker from "@/components/shop/ViewTracker";
 import LandingWidgets from "@/components/shop/LandingWidgets";
 import { landingFontCss } from "@/lib/landing-sections";
 import { SocialIcon, waLink } from "@/components/shop/SocialIcon";
+import { onlinePaymentEnabled } from "@/lib/sslcommerz";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -76,7 +77,7 @@ export default async function LandingPage({ params }: Props) {
           <LandingCheckout
             products={products}
             locations={locations}
-            texts={{ ...checkout, title: lp.checkoutTitle || checkout.title }}
+            texts={{ ...checkout, title: lp.checkoutTitle || checkout.title, online: await onlinePaymentEnabled() }}
             landingSlug={lp.slug}
           />
         </div>

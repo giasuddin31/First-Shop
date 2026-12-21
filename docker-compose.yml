@@ -37,6 +37,9 @@ services:
       DATABASE_URL: mysql://shop:${DB_PASSWORD}@db:3306/shop
       SITE_URL: ${SITE_URL:?set SITE_URL in .env}
       TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-0}
+      SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:-}
+      SSLCOMMERZ_STORE_PASSWORD: ${SSLCOMMERZ_STORE_PASSWORD:-}
+      SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-1}
     volumes:
       - uploads:/app/uploads
     depends_on:
