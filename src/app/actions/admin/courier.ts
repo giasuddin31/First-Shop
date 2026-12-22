@@ -14,6 +14,8 @@ async function sendOne(id: string, courier: CourierName, userName: string) {
   if (o.consignmentId) throw new Error(`#${o.number} আগেই ${o.courierName}-এ পাঠানো হয়েছে`);
   if (o.status === "CANCELLED" || o.status === "RETURNED") throw new Error(`#${o.number} ক্যান্সেল/রিটার্ন অর্ডার`);
   if (o.status === "HOLD") throw new Error(`#${o.number} হোল্ডে আছে — কল করে যাচাইয়ের পর কনফার্ম করে তারপর পাঠান`);
+  // কাস্টমার TrxID দিয়েছেন কিন্তু মেলানো হয়নি — এখন পাঠালে তার কাছে পুরো টাকা আবার চাওয়া হতো
+  if (o.advanceTrx && o.advancePaid < o.advanceDue) throw new Error(`#${o.number} এর অগ্রিমের TrxID মিলিয়ে "টাকা পেয়েছি" চাপুন (না পেলে টাকা ০ দিয়ে TrxID মুছে সেভ করুন), তারপর পাঠান`);
   const b = await bookParcel(courier, o);
   await db.order.update({
     where: { id },

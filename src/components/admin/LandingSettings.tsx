@@ -7,7 +7,7 @@ import { SingleMedia } from "./MediaInput";
 import { taka } from "@/lib/format";
 import { LANDING_FONTS } from "@/lib/landing-sections";
 
-type LP = { id: string; title: string; slug: string; published: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null; checkoutTitle: string | null; font: string | null; products: { productId: string; preselected: boolean }[] };
+type LP = { id: string; title: string; slug: string; published: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null; checkoutTitle: string | null; font: string | null; advanceMode: string; products: { productId: string; preselected: boolean }[] };
 
 export default function LandingSettings({ lp, products }: { lp: LP; products: { id: string; name: string; price: number }[] }) {
   const [list, setList] = useState(lp.products);
@@ -41,6 +41,15 @@ export default function LandingSettings({ lp, products }: { lp: LP; products: { 
         <div><label className="label">নাম</label><input name="title" defaultValue={lp.title} className="input" /></div>
         <div><label className="label">URL</label><div className="flex items-center gap-1 text-sm text-gray-500">/lp/<input name="slug" defaultValue={lp.slug} className="input" /></div></div>
         <div><label className="label">চেকআউটের শিরোনাম (ঐচ্ছিক)</label><input name="checkoutTitle" defaultValue={lp.checkoutTitle || ""} placeholder="যেমন: অর্ডার করতে নিচের ফর্মটি পূরণ করুন" className="input" /></div>
+        <div>
+          <label className="label" htmlFor="lp-advance">অগ্রিম ডেলিভারি চার্জ</label>
+          <select id="lp-advance" name="advanceMode" defaultValue={lp.advanceMode} className="input">
+            <option value="DEFAULT">সাইটের সেটিংস অনুযায়ী</option>
+            <option value="ON">এই পেজে অগ্রিম লাগবে</option>
+            <option value="OFF">এই পেজে অগ্রিম লাগবে না</option>
+          </select>
+          <p className="mt-1 text-xs text-gray-500">bKash/Nagad নম্বর ও টাকার পরিমাণ দিন: সেটিংস → চেকআউট। নম্বর না দিলে অগ্রিম চাওয়া হবে না।</p>
+        </div>
         <div>
           <label className="label">বাংলা ফন্ট</label>
           <select name="font" defaultValue={lp.font || ""} className="input">{LANDING_FONTS.map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}</select>

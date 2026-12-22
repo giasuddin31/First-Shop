@@ -16,7 +16,8 @@ const TRUST_ICONS = [Wallet, Truck, RotateCcw, BadgeCheck];
 export default async function Home() {
   const lang = await getLang();
   const t = makeT(lang);
-  const [home, banners, cats, products, reviews, tree] = localize(lang, await Promise.all([
+  const [general, home, banners, cats, products, reviews, tree] = localize(lang, await Promise.all([
+    getSetting("general"),
     getSetting("home"),
     db.banner.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     navCategories(),
@@ -40,6 +41,7 @@ export default async function Home() {
   const content = (
 
     <div className={side ? "pt-4" : ""}>
+      {heroes.length > 0 && <h1 className="sr-only">{general.siteName} — {general.tagline}</h1>}
       {heroes.length > 0 ? (
         <div className={side ? "overflow-hidden rounded-xl" : ""}><HeroSlider banners={heroes} /></div>
       ) : (

@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings";
 import { suggestFor } from "@/lib/catalog";
+import { parsePacks } from "@/lib/packs";
+import { advanceFor } from "@/lib/advance";
 import { videoEmbed } from "@/lib/format";
 import { offerText } from "@/lib/pricing";
 import ProductCard from "@/components/shop/ProductCard";
@@ -61,6 +63,7 @@ export default async function ProductPage({ params }: Props) {
   const p = localize(lang, await load(slug));
   if (!p || !p.active) notFound();
   const video = videoEmbed(p.videoUrl);
+  const advance = await advanceFor(null, lang);
   const [general, zones, suggested] = localize(lang, await Promise.all([
     getSetting("general"),
     db.deliveryZone.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, charge: true } }),
@@ -98,6 +101,7 @@ export default async function ProductPage({ params }: Props) {
           lowStock: p.trackStock && p.stock > 0 && p.stock <= 5 ? p.stock : null,
           variantStock: p.trackStock && p.variantStock && !p.allowBackorder ? Object.fromEntries(p.variants.map((v) => [`${v.colorId}|${v.sizeId}`, v.stock])) : null,
           whatsapp: p.whatsappButton ? general.whatsapp : null,
+          packs: parsePacks(p.packages),
           upsells: p.upsells
             .filter((u) => u.upsell.active)
             .map((u) => ({
@@ -124,7 +128,7 @@ export default async function ProductPage({ params }: Props) {
           </Acc>
           <Acc title={t("রিটার্ন ও সাধারণ প্রশ্ন")}>
             <dl className="space-y-3">
-              <div><dt className="font-semibold">{t("কীভাবে অর্ডার করব?")}</dt><dd className="text-gray-600">{t("\"Order Now\" চাপুন, নাম-ঠিকানা-মোবাইল দিন, ব্যস। কোনো অগ্রিম টাকা লাগে না।")}</dd></div>
+              <div><dt className="font-semibold">{t("কীভাবে অর্ডার করব?")}</dt><dd className="text-gray-600">{advance ? t("\"Order Now\" চাপুন, নাম-ঠিকানা-মোবাইল দিন, অগ্রিমটুকু পাঠান, ব্যস।") : t("\"Order Now\" চাপুন, নাম-ঠিকানা-মোবাইল দিন, ব্যস। কোনো অগ্রিম টাকা লাগে না।")}</dd></div>
               <div><dt className="font-semibold">{t("পণ্য পছন্দ না হলে?")}</dt><dd className="text-gray-600">{t("ডেলিভারির সময় দেখে নিন। সমস্যা থাকলে")} <Link href="/return-refund-policy" className="text-brand underline">{t("রিটার্ন ও রিফান্ড পলিসি")}</Link> {t("অনুযায়ী বদলে বা ফেরত দেওয়া যায়।")}</dd></div>
               {general.phone && <div><dt className="font-semibold">{t("আরও প্রশ্ন?")}</dt><dd className="text-gray-600">{t("কল করুন")} <a href={`tel:${general.phone}`} className="text-brand">{general.phone}</a>{general.whatsapp ? t(" অথবা WhatsApp-এ লিখুন") : ""}{t("।")}</dd></div>}
             </dl>

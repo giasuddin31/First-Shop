@@ -65,14 +65,18 @@ export async function startPayment(orderId: string, origin?: string): Promise<{ 
   if (order.status === "CANCELLED" || order.status === "RETURNED") return { ok: false, error: "অর্ডারটি বাতিল হয়েছে" };
 
   const base = siteUrl(origin);
-  const tranId = `NS${order.number}-${crypto.randomBytes(5).toString("hex")}`;
+  // অগ্রিমের অর্ডারে শুধু অগ্রিমটুকু (NA…), নাহলে বাকি পুরো টাকা (NS…)
+  const advance = order.paymentMethod !== "SSLCOMMERZ" && order.advanceDue > 0;
+  if (advance && order.advancePaid >= order.advanceDue) return { ok: false, error: "এই অর্ডারের পেমেন্ট আগেই হয়ে গেছে" };
+  const amount = payAmount(order, advance);
+  const tranId = `${advance ? "NA" : "NS"}${order.number}-${crypto.randomBytes(5).toString("hex")}`;
   await db.order.update({
     where: { id: order.id },
     data: {
-      paymentMethod: "SSLCOMMERZ",
+      ...(advance ? {} : { paymentMethod: "SSLCOMMERZ" }),
       paymentStatus: "PENDING",
       paymentTxnId: tranId,
-      logs: { create: { message: `অনলাইন পেমেন্ট শুরু (tran_id ${tranId})` } },
+      logs: { create: { message: `${advance ? "অগ্রিম" : "অনলাইন"} পেমেন্ট শুরু, ৳${amount} (tran_id ${tranId})` } },
     },
   });
 
@@ -83,7 +87,7 @@ export async function startPayment(orderId: string, origin?: string): Promise<{ 
   const body = new URLSearchParams({
     store_id: cfg.storeId,
     store_passwd: cfg.password,
-    total_amount: order.total.toFixed(2),
+    total_amount: amount.toFixed(2),
     currency: "BDT",
     tran_id: tranId,
     success_url: `${cb}/success`,
@@ -129,7 +133,8 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ t
   const cfg = sslczConfig();
   const order = await findOrderForTxn(tranId);
   if (!order) return { token: null, paid: false };
-  if (order.paymentStatus === "PAID") return { token: order.publicToken, paid: true };
+  const advance = tranId.startsWith("NA");
+  if (order.paymentStatus === "PAID" || (advance && order.advancePaid >= order.advanceDue)) return { token: order.publicToken, paid: true };
   if (!cfg.configured || !valId) return { token: order.publicToken, paid: false };
 
   let v: ValidationResponse;
@@ -143,7 +148,7 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ t
   }
 
   // কাস্টমার আবার চেষ্টা করলে tran_id বদলায়; আগের চেষ্টার টাকাও এই অর্ডারেরই
-  const problem = checkValidation(v, { paymentTxnId: tranId, total: order.total });
+  const problem = checkValidation(v, { paymentTxnId: tranId, total: payAmount(order, advance) });
   if (problem) {
     await logPayment(order.id, `পেমেন্ট যাচাইয়ে মেলেনি (${problem}) — val_id ${valId}`);
     return { token: order.publicToken, paid: false };
@@ -151,15 +156,23 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ t
 
   const via = [v.card_type, v.card_brand].filter(Boolean).join(" / ").slice(0, 80) || null;
   const risky = v.risk_level === "1";
-  const n = await db.order.updateMany({
+  const amount = Math.round(Number(v.amount));
+  const ref = (v.bank_tran_id || valId).slice(0, 100);
+  const n = advance
+    ? await db.order.updateMany({
+      where: { id: order.id, advancePaid: { lt: order.advanceDue } },
+      data: { advancePaid: { increment: amount }, advanceMethod: via ? `অনলাইন — ${via}` : "অনলাইন", advanceTrx: ref, paymentStatus: "UNPAID" },
+    })
+    : await db.order.updateMany({
     where: { id: order.id, paymentStatus: { not: "PAID" } },
     data: {
       paymentMethod: "SSLCOMMERZ",
       paymentStatus: "PAID",
       paymentTxnId: tranId,
-      paymentRef: (v.bank_tran_id || valId).slice(0, 100),
+      paymentRef: ref,
       paymentVia: via,
-      paidAmount: Math.round(Number(v.amount)),
+      paidAmount: order.advancePaid + amount,
+      advancePaid: order.advancePaid + amount,
       paidAt: new Date(),
       // টাকা আগেই পাওয়া গেছে — কুরিয়ারে ক্যাশ কালেকশন ০ যাবে
       codCollected: true,
@@ -168,11 +181,16 @@ export async function confirmPayment(tranId: string, valId: string): Promise<{ t
   if (n.count) {
     await logPayment(
       order.id,
-      `অনলাইনে ৳${Math.round(Number(v.amount))} পরিশোধিত${via ? ` (${via})` : ""}, ref ${v.bank_tran_id || valId}` +
+      `${advance ? "অগ্রিম" : "অনলাইনে"} ৳${amount} পরিশোধিত${via ? ` (${via})` : ""}, ref ${ref}` +
         (risky ? ` — ⚠️ গেটওয়ে বলছে ঝুঁকিপূর্ণ: ${v.risk_title || ""}. পাঠানোর আগে যাচাই করুন` : ""),
     );
   }
   return { token: order.publicToken, paid: true };
+}
+
+/** কত টাকা নিতে হবে: অগ্রিম হলে অগ্রিমের বাকি, নাহলে মোট থেকে আগে পাওয়া টাকা বাদ */
+function payAmount(o: { total: number; advanceDue: number; advancePaid: number }, advance: boolean) {
+  return Math.max(0, (advance ? o.advanceDue : o.total) - o.advancePaid);
 }
 
 /** tran_id দেখতে "NS<অর্ডার নম্বর>-<র‍্যান্ডম>" — বর্তমান বা আগের যেকোনো চেষ্টার */
@@ -180,7 +198,7 @@ async function findOrderForTxn(tranId: string) {
   if (!tranId || tranId.length > 40) return null;
   const current = await db.order.findUnique({ where: { paymentTxnId: tranId } });
   if (current) return current;
-  const m = tranId.match(/^NS(\d{1,9})-[0-9a-f]{10}$/);
+  const m = tranId.match(/^N[SA](\d{1,9})-[0-9a-f]{10}$/);
   return m ? db.order.findUnique({ where: { number: Number(m[1]) } }) : null;
 }
 

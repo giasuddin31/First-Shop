@@ -102,6 +102,13 @@ export const DEFAULT_SETTINGS = {
     onlinePayment: true,
     onlineNote: "bKash, Nagad, Rocket, upay বা কার্ড দিয়ে এখনই পেমেন্ট করুন",
     onlineNoteEn: "Pay now with bKash, Nagad, Rocket, upay or card",
+    // অগ্রিম ডেলিভারি চার্জ (ল্যান্ডিং পেজে আলাদা করে চালু/বন্ধ করা যায়)
+    advanceEnabled: false,
+    advanceAmount: 0, // ০ = ডেলিভারি চার্জের সমান
+    bkashNumber: "",
+    nagadNumber: "",
+    advanceNote: "অর্ডার নিশ্চিত করতে আগে ডেলিভারি চার্জটুকু পাঠান, বাকি টাকা পণ্য হাতে পেয়ে দেবেন।",
+    advanceNoteEn: "To confirm the order, please send the delivery charge first. Pay the rest when you receive the product.",
     thankYouText: "আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই ফোন করে কনফার্ম করবেন।",
     thankYouTextEn: "Your order has been received. Our representative will call you shortly to confirm it.",
     // একই ফোন/IP থেকে ২৪ ঘণ্টায় সর্বোচ্চ কয়টা অর্ডার (০ = সীমা নেই)

@@ -5,6 +5,7 @@ import { saveProduct } from "@/app/actions/admin/products";
 import { SubmitButton } from "./ui";
 import { MultiImages, SingleMedia } from "./MediaInput";
 import RichText from "./RichText";
+import { parsePacks, type Pack } from "@/lib/packs";
 
 type Color = { id?: string; key?: string; name: string; nameEn?: string | null; hex?: string | null; swatch?: string | null; image?: string | null };
 type Size = { id?: string; key?: string; name: string; priceDiff: number };
@@ -16,7 +17,7 @@ type P = {
   shortDescription: string | null; description: string | null; categoryId: string | null; unit?: string | null; points?: number;
   active: boolean; featured: boolean; trackStock: boolean; variantStock?: boolean; variants?: Variant[]; stock: number; allowBackorder: boolean; costPrice?: number | null; lowStockAlert?: number | null;
   videoUrl: string | null; whatsappButton: boolean; seoTitle: string | null; seoDescription: string | null; ogImage: string | null;
-  images: string[]; colors: Color[]; sizes: Size[]; upsells: Upsell[]; suggested: string[];
+  packages?: unknown; images: string[]; colors: Color[]; sizes: Size[]; upsells: Upsell[]; suggested: string[];
 };
 
 const OFFERS = [
@@ -52,6 +53,8 @@ export default function ProductForm({ product: p, categories, allProducts }: {
     Object.fromEntries((p?.variants || []).map((v) => [`${v.colorId}|${v.sizeId}`, { stock: v.stock, orig: v.stock }])),
   );
   const [upsells, setUpsells] = useState<Upsell[]>(p?.upsells || []);
+  const [packs, setPacks] = useState<Pack[]>(() => parsePacks(p?.packages));
+  const setPack = (i: number, patch: Partial<Pack>) => setPacks(packs.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const [suggested, setSuggested] = useState<string[]>(p?.suggested || []);
   const [noSuggest, setNoSuggest] = useState(p ? p.suggested.length === 0 : true);
   const [trackStock, setTrackStock] = useState(p?.trackStock ?? true);
@@ -63,6 +66,7 @@ export default function ProductForm({ product: p, categories, allProducts }: {
       <input type="hidden" name="colors" value={JSON.stringify(colors)} />
       <input type="hidden" name="sizes" value={JSON.stringify(sizes)} />
       <input type="hidden" name="variants" value={JSON.stringify(variantRows(colors, sizes, vstock))} />
+      <input type="hidden" name="packages" value={JSON.stringify(packs.filter((x) => x.name.trim()))} />
       <input type="hidden" name="upsells" value={JSON.stringify(upsells)} />
       <input type="hidden" name="suggested" value={JSON.stringify(noSuggest ? [] : suggested)} />
 
@@ -162,6 +166,21 @@ export default function ProductForm({ product: p, categories, allProducts }: {
           <VariantGrid colors={colors} sizes={sizes} value={vstock} onChange={setVstock} />
         )}
         <p className="mt-2 text-xs text-gray-500">স্টক ০ হলে প্রোডাক্টে &quot;স্টক আউট&quot; দেখাবে এবং অর্ডার বাটন বন্ধ থাকবে। অর্ডার ক্যান্সেল/রিটার্ন করলে স্টক নিজে থেকে ফেরত যোগ হয়।</p>
+      </Section>
+
+      <Section title="প্যাক / কম্বো দাম" hint="যেমন: কম্বো — ২ পিস ৯০০ টাকা, ফ্যামিলি প্যাক — ৪ পিস ১৭০০ টাকা। প্রোডাক্ট পেজ ও ল্যান্ডিং পেজে বাটন হিসেবে দেখাবে, দাম নিজে থেকে বসবে। ১ পিসের বাটন এমনিতেই থাকে।">
+        <div className="space-y-2">
+          {packs.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <label className="w-44 text-xs text-gray-500">প্যাকের নাম<input value={x.name} onChange={(e) => setPack(i, { name: e.target.value })} maxLength={60} placeholder="যেমন: কম্বো" className="input text-sm text-gray-900" /></label>
+              <label className="w-36 text-xs text-gray-500">English<input value={x.nameEn || ""} onChange={(e) => setPack(i, { nameEn: e.target.value })} maxLength={60} placeholder="Combo" className="input text-sm text-gray-900" /></label>
+              <label className="w-20 text-xs text-gray-500">কয় পিস<input type="number" min={1} max={50} value={x.qty} onChange={(e) => setPack(i, { qty: Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 1))) })} className="input text-sm text-gray-900" /></label>
+              <label className="w-28 text-xs text-gray-500">প্যাকের মোট দাম (৳)<input type="number" min={0} value={x.price} onChange={(e) => setPack(i, { price: Math.max(0, Math.round(Number(e.target.value) || 0)) })} className="input text-sm text-gray-900" /></label>
+              <button type="button" onClick={() => setPacks(packs.filter((_, k) => k !== i))} className="pb-2.5 text-red-600" aria-label="প্যাক মুছুন"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          {packs.length < 8 && <button type="button" onClick={() => setPacks([...packs, { name: ["কম্বো", "ফ্যামিলি প্যাক"][packs.length] ?? "", nameEn: ["Combo", "Family pack"][packs.length] ?? "", qty: [2, 4][packs.length] ?? 5, price: (p?.price ?? 0) * ([2, 4][packs.length] ?? 5) }])} className="btn-outline text-sm"><Plus size={14} /> প্যাক যোগ</button>}
+        </div>
       </Section>
 
       <Section title="আপসেল (সাথে নেওয়ার অফার)" hint="প্রোডাক্ট পেজে 'সাথে নিন' বক্সে দেখাবে। কাস্টমার নিলে নিচের অফার প্রযোজ্য হবে। Buy 2 Get 1 = ঐ প্রোডাক্ট ৩টা নিলে ১টা ফ্রি।">

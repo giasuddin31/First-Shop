@@ -36,3 +36,6 @@ body { @apply bg-white text-gray-900 antialiased; }
 .prose-content a { @apply text-brand underline; }
 .prose-content img { @apply my-3 max-w-full rounded-lg; }
 }
+
+/* আটকে থাকা হেডারের নিচে যেন পেজের শুরু ঢাকা না পড়ে (এক পেজ থেকে অন্য পেজে গেলে) */
+html:has(header.sticky) { scroll-padding-top: 5rem; }

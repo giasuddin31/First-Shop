@@ -32,7 +32,7 @@ export const LANDING_SECTIONS: { key: string; name: string; html: string }[] = [
     name: "ভিডিও",
     html: S(
       `.lps-video{padding:40px 16px;text-align:center}.lps-video h2{font-size:28px;margin:0 0 16px}.lps-video .frame{max-width:720px;margin:auto;aspect-ratio:16/9;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.15)}.lps-video iframe{width:100%;height:100%;border:0}`,
-      `<section class="lps-video"><h2>ভিডিওতে দেখুন</h2><div class="frame"><iframe src="https://www.youtube.com/embed/VIDEO_ID" allowfullscreen loading="lazy"></iframe></div><p>HTML কোড মোডে VIDEO_ID-এর জায়গায় আপনার YouTube ভিডিওর আইডি দিন।</p></section>`,
+      `<section class="lps-video"><h2>ভিডিওতে দেখুন</h2><div class="frame"><iframe src="https://www.youtube.com/embed/VIDEO_ID" allowfullscreen loading="lazy"></iframe></div><p data-lp-hint>এই অংশে ক্লিক করে ডান পাশে ভিডিওর লিংক দিন।</p></section>`,
     ),
   },
   {
@@ -64,7 +64,7 @@ export const LANDING_SECTIONS: { key: string; name: string; html: string }[] = [
     name: "কাউন্টডাউন টাইমার",
     html: S(
       `.lps-countdown{padding:32px 16px;text-align:center;background:#111827;color:#fff}.lps-countdown h2{font-size:24px;margin:0 0 14px}.lps-countdown [data-lp-countdown]{display:flex;justify-content:center;gap:10px;font-variant-numeric:tabular-nums}.lps-countdown .box{background:#dc2626;border-radius:10px;padding:10px 14px;min-width:64px}.lps-countdown .num{font-size:30px;font-weight:800;display:block}.lps-countdown .lbl{font-size:12px}`,
-      `<section class="lps-countdown"><h2>অফার শেষ হতে বাকি</h2><div data-lp-countdown="24h"><div class="box"><span class="num" data-d>00</span><span class="lbl">দিন</span></div><div class="box"><span class="num" data-h>00</span><span class="lbl">ঘণ্টা</span></div><div class="box"><span class="num" data-m>00</span><span class="lbl">মিনিট</span></div><div class="box"><span class="num" data-s>00</span><span class="lbl">সেকেন্ড</span></div></div><p style="margin-top:12px;font-size:13px;opacity:.7">HTML কোডে data-lp-countdown="24h" (প্রতি ভিজিটরের জন্য ২৪ ঘণ্টা) বা নির্দিষ্ট সময় "2026-12-31T23:59" দিন।</p></section>`,
+      `<section class="lps-countdown"><h2>অফার শেষ হতে বাকি</h2><div data-lp-countdown="24h"><div class="box"><span class="num" data-d>00</span><span class="lbl">দিন</span></div><div class="box"><span class="num" data-h>00</span><span class="lbl">ঘণ্টা</span></div><div class="box"><span class="num" data-m>00</span><span class="lbl">মিনিট</span></div><div class="box"><span class="num" data-s>00</span><span class="lbl">সেকেন্ড</span></div></div></section>`,
     ),
   },
   {

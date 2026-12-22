@@ -12,6 +12,8 @@ import LandingWidgets from "@/components/shop/LandingWidgets";
 import { landingFontCss } from "@/lib/landing-sections";
 import { SocialIcon, waLink } from "@/components/shop/SocialIcon";
 import { onlinePaymentEnabled } from "@/lib/sslcommerz";
+import { advanceFor } from "@/lib/advance";
+import { parsePacks } from "@/lib/packs";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -27,6 +29,7 @@ const load = (slug: string) =>
               images: { orderBy: { sortOrder: "asc" }, take: 1 },
               colors: { orderBy: { sortOrder: "asc" } },
               sizes: { orderBy: { sortOrder: "asc" } },
+              variants: { select: { colorId: true, sizeId: true, stock: true } },
             },
           },
         },
@@ -41,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: lp.seoTitle || lp.title },
     description: lp.seoDescription || undefined,
-    openGraph: { images: lp.ogImage ? [lp.ogImage] : undefined },
+    openGraph: { type: "website", title: lp.seoTitle || lp.title, description: lp.seoDescription || undefined, images: lp.ogImage || lp.products[0]?.product.images[0]?.url || undefined },
   };
 }
 
@@ -63,6 +66,8 @@ export default async function LandingPage({ params }: Props) {
       sizes: x.product.sizes.map((s) => ({ id: s.id, name: s.name, priceDiff: s.priceDiff })),
       inStock: !x.product.trackStock || x.product.allowBackorder || x.product.stock > 0,
       preselected: x.preselected,
+      packs: parsePacks(x.product.packages),
+      variantStock: x.product.trackStock && x.product.variantStock && !x.product.allowBackorder ? Object.fromEntries(x.product.variants.map((v) => [`${v.colorId}|${v.sizeId}`, v.stock])) : null,
     }));
 
   return (
@@ -77,7 +82,7 @@ export default async function LandingPage({ params }: Props) {
           <LandingCheckout
             products={products}
             locations={locations}
-            texts={{ ...checkout, title: lp.checkoutTitle || checkout.title, online: await onlinePaymentEnabled() }}
+            texts={{ title: lp.checkoutTitle || checkout.title, buttonText: checkout.buttonText, note: checkout.note, onlineNote: checkout.onlineNote, online: await onlinePaymentEnabled(), advance: await advanceFor(lp.advanceMode) }}
             landingSlug={lp.slug}
           />
         </div>

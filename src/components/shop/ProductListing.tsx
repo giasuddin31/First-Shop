@@ -6,7 +6,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getLang } from "@/lib/i18n/server";
 import { localize, makeT } from "@/lib/i18n";
 
-export type ListingParams = { q?: string; min?: string; max?: string; sort?: string; cat?: string };
+export type ListingParams = { q?: string; min?: string; max?: string; sort?: string; cat?: string; page?: string };
+
+const PER_PAGE = 40;
 
 /** সার্চ + ফিল্টার (ক্যাটাগরি/দাম) সহ প্রোডাক্ট লিস্ট। ডিফল্ট ক্রম = অ্যাডমিনের ম্যানুয়াল সিরিয়াল */
 export default async function ProductListing({ params, categoryId, categoryIds, basePath }: { params: ListingParams; categoryId?: string; categoryIds?: string[]; basePath: string }) {
@@ -17,10 +19,27 @@ export default async function ProductListing({ params, categoryId, categoryIds, 
   // ক্যাটাগরি পেজে সাব-ক্যাটাগরির প্রোডাক্টও আসে
   if (categoryId) where.categoryId = categoryIds?.length ? { in: categoryIds } : categoryId;
   else if (catSlug) where.category = { OR: [{ slug: catSlug }, { parent: { slug: catSlug } }] };
-  if (params.q) where.OR = [{ name: { contains: params.q } }, { nameEn: { contains: params.q } }, { sku: { contains: params.q } }];
+  // প্রতিটা শব্দ নাম, ইংরেজি নাম, কোড বা ক্যাটাগরির কোথাও থাকতে হবে ("তেল ৫" → সয়াবিন তেল ৫ লিটার)
+  const words = (params.q || "").trim().slice(0, 80).split(/\s+/).filter(Boolean).slice(0, 6);
+  if (words.length) {
+    where.AND = words.map((w) => ({
+      OR: [{ name: { contains: w } }, { nameEn: { contains: w } }, { sku: { contains: w } }, { unit: { contains: w } }, { category: { OR: [{ name: { contains: w } }, { nameEn: { contains: w } }] } }],
+    }));
+  }
   const min = Number(params.min) || 0;
   const max = Number(params.max) || 0;
   if (min || max) where.price = { ...(min ? { gte: min } : {}), ...(max ? { lte: max } : {}) };
+
+  const count = await db.product.count({ where });
+  const pages = Math.max(1, Math.ceil(count / PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(params.page)) || 1));
+  const href = (n: number) => {
+    const { q, min, max, sort, cat } = params;
+    const sp = new URLSearchParams(Object.entries({ q, min, max, sort, cat, page: n > 1 ? String(n) : undefined }).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1]));
+    return sp.size ? `${basePath}?${sp}` : basePath;
+  };
+  // আশেপাশের পাতাগুলো + প্রথম ও শেষ
+  const shownPages = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1);
 
   const orderBy: Prisma.ProductOrderByWithRelationInput[] =
     params.sort === "price_asc" ? [{ price: "asc" }] :
@@ -30,7 +49,7 @@ export default async function ProductListing({ params, categoryId, categoryIds, 
     [{ featured: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }];
 
   const [products, cats] = localize(lang, await Promise.all([
-    db.product.findMany({ where, orderBy, take: 120, select: cardSelect }),
+    db.product.findMany({ where, orderBy: [...orderBy, { id: "asc" }], skip: (page - 1) * PER_PAGE, take: PER_PAGE, select: cardSelect }),
     categoryId ? Promise.resolve([]) : db.category.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true, nameEn: true, parentId: true, id: true } }),
   ]));
 
@@ -64,6 +83,19 @@ export default async function ProductListing({ params, categoryId, categoryIds, 
           {products.map((p) => <ProductCard key={p.id} p={p} />)}
         </div>
       )}
+      {pages > 1 && (
+        <nav aria-label={t("পাতা")} className="mt-8 flex flex-wrap items-center justify-center gap-2 text-sm">
+          {page > 1 && <Link href={href(page - 1)} rel="prev" className="btn-outline py-2">← {t("আগের")}</Link>}
+          {shownPages.map((n, i) => (
+            <span key={n} className="flex items-center gap-2">
+              {i > 0 && n - shownPages[i - 1] > 1 && <span className="text-gray-400">…</span>}
+              <Link href={href(n)} aria-current={n === page ? "page" : undefined} className={`flex h-10 min-w-10 items-center justify-center rounded-lg border px-2 font-semibold ${n === page ? "border-brand bg-brand text-white" : "border-gray-300 bg-white hover:border-brand"}`}>{t.n(n)}</Link>
+            </span>
+          ))}
+          {page < pages && <Link href={href(page + 1)} rel="next" className="btn-outline py-2">{t("পরের")} →</Link>}
+        </nav>
+      )}
+      <p className="mt-3 text-center text-xs text-gray-500">{t("মোট {n}টি প্রোডাক্ট", { n: count })}</p>
     </div>
   );
 }

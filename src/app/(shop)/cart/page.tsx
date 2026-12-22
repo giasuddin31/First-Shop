@@ -12,18 +12,20 @@ import { useEffect, useState } from "react";
 export default function CartPage() {
   const cart = useCart();
   const t = useT();
-  // কার্টে নাম যোগ করার সময়ের ভাষায় থাকে — এখনকার ভাষায় নাম/কালার দেখাতে সার্ভার থেকে আনা
+  // সার্ভারের হিসাব: প্যাক/অফারের ছাড়, এখনকার দাম, আর এখনকার ভাষায় নাম/কালার
   const [quote, setQuote] = useState<Quote | null>(null);
-  const key = JSON.stringify(cart.lines.map((l) => [l.productId, l.colorId, l.sizeId, l.upsellOf]));
+  const key = JSON.stringify(cart.lines.map((l) => [l.productId, l.colorId, l.sizeId, l.upsellOf, l.quantity]));
   useEffect(() => {
-    if (t.lang === "bn" || !cart.ready || !cart.lines.length) return;
+    if (!cart.ready || !cart.lines.length) return;
     let alive = true;
-    getQuote(cart.lines.map((l) => ({ productId: l.productId, colorId: l.colorId, sizeId: l.sizeId, quantity: 1, upsellOf: l.upsellOf })), null, null, t.lang)
-      .then((q) => alive && setQuote(q)).catch(() => {});
-    return () => { alive = false; };
+    const timer = setTimeout(() => getQuote(cart.lines.map((l) => ({ productId: l.productId, colorId: l.colorId, sizeId: l.sizeId, quantity: l.quantity, upsellOf: l.upsellOf })), null, null, t.lang)
+      .then((q) => alive && setQuote(q)).catch(() => {}), 200);
+    return () => { alive = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, t.lang, cart.ready]);
-  const shown = (i: number, productId: string) => (t.lang !== "bn" && quote?.lines[i]?.productId === productId ? quote.lines[i] : null);
+  const shown = (i: number, productId: string) => (quote?.lines[i]?.productId === productId ? quote.lines[i] : null);
+  const saving = quote && quote.lines.length === cart.lines.length ? quote.lines.reduce((s, l) => s + l.discount, 0) : 0;
+  const subtotal = quote && quote.lines.length === cart.lines.length ? quote.subtotal : cart.subtotal;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="mx-auto max-w-3xl">
@@ -44,7 +46,8 @@ export default function CartPage() {
               <div className="flex-1">
                 <Link href={`/product/${l.slug}`} className="font-medium">{shown(i, l.productId)?.name ?? l.name}</Link>
                 <div className="text-xs text-gray-500">{(shown(i, l.productId) ? [shown(i, l.productId)!.color, shown(i, l.productId)!.size] : [l.colorName, l.sizeName]).filter(Boolean).join(" / ")}{l.upsellOf ? ` · ${t("অফার আইটেম")}` : ""}</div>
-                <div className="text-sm font-semibold text-brand">{taka(l.price)}</div>
+                <div className="text-sm font-semibold text-brand">{taka(shown(i, l.productId)?.unitPrice ?? l.price)}</div>
+                {!!shown(i, l.productId)?.discount && <div className="text-xs font-semibold text-green-700">{shown(i, l.productId)!.offerNote} −{taka(shown(i, l.productId)!.discount)}</div>}
               </div>
               <div className="flex items-center rounded border border-gray-300">
                 <button onClick={() => cart.setQty(l.key, l.quantity - 1)} className="p-1.5"><Minus size={14} /></button>
@@ -55,7 +58,7 @@ export default function CartPage() {
             </div>
           ))}
           <div className="flex items-center justify-between p-4">
-            <span className="font-semibold">{t("সাবটোটাল")}: {taka(cart.subtotal)}</span>
+            <span className="font-semibold">{t("সাবটোটাল")}: {taka(subtotal)}{saving > 0 && <span className="block text-xs font-normal text-green-700">{t("সাশ্রয়")} {taka(saving)}</span>}</span>
             <Link href="/checkout" className="btn-primary">{t("চেকআউট করুন")}</Link>
           </div>
         </div>

@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, Trash2, Loader2 } from "lucide-react";
-import { getQuote, placeOrder, saveAbandoned } from "@/app/actions/checkout";
+import { Copy, Minus, Plus, Trash2, Loader2 } from "lucide-react";
+import { getBumps, getQuote, placeOrder, saveAbandoned, type Bump } from "@/app/actions/checkout";
+import type { AdvanceInfo, AdvanceMethod } from "@/lib/advance";
+import { advanceAmount } from "@/lib/advance-amount";
 import type { Quote } from "@/lib/pricing";
 import { taka, normalizePhone } from "@/lib/format";
 import { track } from "@/lib/track-client";
@@ -23,7 +25,7 @@ export type CheckoutLine = {
 };
 export type Location = { id: string; name: string; zone: string; charge: number };
 /** online = অনলাইন পেমেন্ট (SSLCommerz) অপশন দেখাবে কি না — সার্ভার ঠিক করে */
-export type CheckoutTexts = { title: string; buttonText: string; note: string; online?: boolean; onlineNote?: string };
+export type CheckoutTexts = { title: string; buttonText: string; note: string; online?: boolean; onlineNote?: string; /** এই পেজে অগ্রিম ডেলিভারি চার্জ লাগলে */ advance?: AdvanceInfo | null };
 
 type Props = {
   lines: CheckoutLine[];
@@ -31,17 +33,22 @@ type Props = {
   texts: CheckoutTexts;
   onQty?: (key: string, q: number) => void;
   onRemove?: (key: string) => void;
+  /** অর্ডার বাম্প (সাথে নেওয়ার অফার) যোগ */
+  onAddBump?: (b: Bump) => void;
   onDone?: () => void;
   landingSlug?: string;
   hideItems?: boolean;
 };
 
 /** ফিক্সড গ্লোবাল চেকআউট — সাইট ও সব ল্যান্ডিং পেজে একই ফর্ম */
-export default function CheckoutForm({ lines, locations, texts, onQty, onRemove, onDone, landingSlug, hideItems }: Props) {
+export default function CheckoutForm({ lines, locations, texts, onQty, onRemove, onAddBump, onDone, landingSlug, hideItems }: Props) {
   const router = useRouter();
   const t = useT();
   const [f, setF] = useState({ name: "", phone: "", address: "", locationId: "", notes: "", website: "" });
   const [payment, setPayment] = useState<"COD" | "ONLINE">("COD");
+  const [advMethod, setAdvMethod] = useState<AdvanceMethod | "">(texts.advance?.methods.length === 1 ? texts.advance.methods[0].key : "");
+  const [advTrx, setAdvTrx] = useState("");
+  const [bumps, setBumps] = useState<Bump[]>([]);
   const [coupon, setCoupon] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -68,6 +75,17 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
     };
   }, [inputKey, f.locationId, appliedCoupon, t.lang]);
 
+  // কার্টের প্রোডাক্টগুলোর সাথে মানানসই অফার
+  const idsKey = [...new Set(lines.map((l) => l.productId))].sort().join(",");
+  const wantBumps = !!onAddBump;
+  useEffect(() => {
+    if (!wantBumps || !idsKey) return;
+    let alive = true;
+    getBumps(idsKey.split(","), t.lang).then((b) => { if (alive) setBumps(b); }).catch(() => {});
+    return () => { alive = false; };
+  }, [wantBumps, idsKey, t.lang]);
+  const shownBumps = lines.length ? bumps.filter((b) => !lines.some((l) => l.productId === b.productId)) : [];
+
   useEffect(() => {
     if (initiated.current || !lines.length) return;
     initiated.current = true;
@@ -80,6 +98,14 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
   const delivery = quote?.deliveryCharge ?? loc?.charge ?? 0;
   const total = quote?.total ?? subtotal + delivery;
 
+  // অগ্রিম: ক্যাশ অন ডেলিভারিতে, এই পেজে চালু থাকলে (অনলাইনে পুরো টাকা দিলে লাগে না)
+  const cod = payment === "COD" || !texts.online;
+  const adv = cod ? texts.advance : null;
+  const advKnown = !!adv && (adv.fixed > 0 || !!quote?.location);
+  const advDue = adv && advKnown ? advanceAmount(adv.fixed, { deliveryCharge: delivery, total }) : 0;
+  const showAdv = !!adv && (!advKnown || advDue > 0);
+  const advNumber = adv?.methods.find((m) => m.key === advMethod)?.number;
+
   function captureAbandoned() {
     if (!normalizePhone(f.phone) || !lines.length) return;
     saveAbandoned({ name: f.name, phone: f.phone, address: f.address, district: loc?.name, lines: input, total, source: landingSlug ? `landing:${landingSlug}` : "site" }).catch(() => {});
@@ -90,9 +116,12 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
     setError("");
     if (!normalizePhone(f.phone)) return setError(t("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01XXXXXXXXX)"));
     if (!f.locationId) return setError(t("জেলা/এলাকা সিলেক্ট করুন"));
+    if (showAdv && !advMethod) return setError(t("অগ্রিম ডেলিভারি চার্জ কীভাবে দেবেন সেটা বাছাই করুন"));
+    if (showAdv && advMethod !== "ONLINE" && !advTrx.trim()) return setError(t("টাকা পাঠিয়ে সঠিক TrxID লিখুন (SMS-এ আসা ৮-১২ অক্ষরের কোড)"));
     startSubmit(async () => {
       const r = await placeOrder(
-        { ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug, otp: otpStep && otp ? otp : undefined, payment: texts.online ? payment : "COD" },
+        { ...f, coupon: appliedCoupon || undefined, lines: input, landingSlug, otp: otpStep && otp ? otp : undefined, payment: texts.online ? payment : "COD",
+          advanceMethod: showAdv && advMethod ? advMethod : undefined, advanceTrx: showAdv && advMethod !== "ONLINE" ? advTrx : undefined },
         t.lang,
       );
       if (!r.ok) {
@@ -156,6 +185,33 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
               </label>
             )}
           </div>
+          {showAdv && (
+            <div className="mt-4 rounded-lg border-2 border-accent/60 bg-accent/5 p-4 text-sm">
+              <div className="font-bold">{advKnown ? t("অগ্রিম দিন: {amount}", { amount: taka(advDue) }) : t("অগ্রিম ডেলিভারি চার্জ (জেলা সিলেক্ট করলে টাকা দেখাবে)")}</div>
+              <p className="mt-1 text-gray-600">{adv!.note}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {adv!.methods.map((m) => (
+                  <label key={m.key} className={`flex cursor-pointer items-center gap-2 rounded-lg border-2 bg-white px-3 py-2 font-semibold ${advMethod === m.key ? "border-brand" : "border-gray-200"}`}>
+                    <input type="radio" name="advanceMethod" checked={advMethod === m.key} onChange={() => setAdvMethod(m.key)} className="accent-[var(--brand)]" />
+                    {m.key === "BKASH" ? "bKash" : m.key === "NAGAD" ? "Nagad" : t("অনলাইনে (কার্ড / মোবাইল ব্যাংকিং)")}
+                  </label>
+                ))}
+              </div>
+              {advNumber && (
+                <div className="mt-3 space-y-2">
+                  <p className="flex flex-wrap items-center gap-2">
+                    {t("এই নম্বরে টাকা পাঠান")}: <b className="text-base">{advNumber}</b>
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(advNumber).catch(() => {})} className="flex items-center gap-1 rounded border bg-white px-2 py-0.5 text-xs"><Copy size={12} /> {t("কপি")}</button>
+                  </p>
+                  <div>
+                    <label className="label" htmlFor="adv-trx">{t("TrxID (টাকা পাঠানোর পর SMS-এ আসে) *")}</label>
+                    <input id="adv-trx" className="input uppercase" value={advTrx} onChange={(e) => setAdvTrx(e.target.value)} placeholder="BLK7A9X2QT" autoComplete="off" maxLength={20} />
+                  </div>
+                </div>
+              )}
+              {advMethod === "ONLINE" && <p className="mt-3 text-gray-600">{t("অর্ডার করলে পেমেন্ট পেজ খুলবে, সেখানে শুধু অগ্রিমটুকু দেবেন।")}</p>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -200,6 +256,20 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
             </ul>
           )}
 
+          {shownBumps.map((b) => (
+            <label key={b.productId} className="mt-3 flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed border-accent bg-accent/5 p-3">
+              <input type="checkbox" checked={false} onChange={() => onAddBump!(b)} className="h-5 w-5 shrink-0 accent-[var(--brand)]" />
+              {b.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.image} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+              )}
+              <span className="min-w-0 text-sm">
+                <span className="block font-semibold">{t("হ্যাঁ, এটাও সাথে নিন")}: {b.name}</span>
+                <span className="font-bold text-brand">{taka(b.price)}</span>{b.offer && <span className="ml-2 text-xs font-semibold text-red-600">🎁 {b.offer}</span>}
+              </span>
+            </label>
+          ))}
+
           <div className="mt-3 flex gap-2">
             <input className="input py-1.5 text-sm" placeholder={t("কুপন কোড")} value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} />
             <button type="button" className="btn-outline py-1.5 text-sm" onClick={() => setAppliedCoupon(coupon.trim())}>{t("প্রয়োগ")}</button>
@@ -212,6 +282,12 @@ export default function CheckoutForm({ lines, locations, texts, onQty, onRemove,
             {!!quote?.discount && <div className="flex justify-between text-green-700"><dt>{t("ছাড়")}</dt><dd>-{taka(quote.discount)}</dd></div>}
             <div className="flex justify-between"><dt>{t("ডেলিভারি চার্জ")} {quote?.location ? `(${quote.location.zone})` : ""}</dt><dd>{f.locationId ? (delivery === 0 ? t("ফ্রি") : taka(delivery)) : t("জেলা সিলেক্ট করুন")}</dd></div>
             <div className="flex justify-between border-t border-gray-200 pt-2 text-lg font-bold"><dt>{t("সর্বমোট")}</dt><dd className="text-brand">{taka(total)}</dd></div>
+            {showAdv && advDue > 0 && (
+              <>
+                <div className="flex justify-between font-semibold text-accent"><dt>{t("এখন অগ্রিম")}</dt><dd>{taka(advDue)}</dd></div>
+                <div className="flex justify-between"><dt>{t("পণ্য হাতে পেয়ে দেবেন")}</dt><dd>{taka(total - advDue)}</dd></div>
+              </>
+            )}
             {(quote?.points ?? 0) > 0 && (
               <div className="flex justify-between rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent"><dt>🎁 {t("এই অর্ডারে পাবেন")}</dt><dd>{t("+{n} পয়েন্ট", { n: quote!.points })}</dd></div>
             )}

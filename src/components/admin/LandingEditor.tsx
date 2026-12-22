@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Monitor, Smartphone, Code2, MousePointerClick, Copy, Trash2, ImageUp, Loader2, Undo2 } from "lucide-react";
+import { Monitor, Smartphone, Code2, MousePointerClick, Copy, Trash2, ImageUp, Loader2, Undo2, ArrowUp, ArrowDown } from "lucide-react";
 import { saveLandingHtml } from "@/app/actions/admin/landing";
 import { uploadFiles } from "./MediaInput";
+import { videoEmbed } from "@/lib/format";
 import { LANDING_SECTIONS, landingFontCss } from "@/lib/landing-sections";
 
 // এডিটরে থাকা অবস্থায় ল্যান্ডিং-এর স্ক্রিপ্ট বন্ধ রাখা হয়, সেভের সময় আবার আগের মতো করা হয়
@@ -14,9 +15,35 @@ const EDITOR_CSS = `
 [data-lp-hover]{outline:2px dashed #14b8a6 !important;outline-offset:2px;cursor:text}
 [data-lp-sel]{outline:2px solid #0f766e !important;outline-offset:2px}
 img[data-lp-hover]{cursor:pointer}
+iframe,video{pointer-events:none}
 `;
 
-type Sel = { tag: string; src?: string; alt?: string; href?: string; color?: string; bg?: string };
+type Sel = { tag: string; src?: string; alt?: string; href?: string; color?: string; bg?: string; /** এই সেকশনে ভিডিও/কাউন্টডাউন থাকলে তার এখনকার মান */ video?: string; countdown?: string };
+
+const isContent = (n: Element) => !/^(STYLE|SCRIPT|LINK)$/.test(n.tagName);
+
+/** পেজের কোন সেকশনের ভেতরে আছে — পুরো পেজ এক div-এ মোড়ানো থাকলে তার ভেতরের সেকশন ধরে */
+function blockOf(el: Element | null): HTMLElement | null {
+  const body = el?.ownerDocument.body;
+  if (!el || !body) return null;
+  let root: Element = body;
+  for (;;) {
+    const kids = Array.from(root.children).filter(isContent);
+    if (kids.length !== 1 || kids[0] === el || !kids[0].contains(el) || !kids[0].children.length || kids[0].tagName === "SECTION") break;
+    root = kids[0];
+  }
+  let cur: Element | null = el;
+  while (cur && cur.parentElement !== root) cur = cur.parentElement;
+  return cur as HTMLElement | null;
+}
+
+function neighbour(block: Element, dir: -1 | 1) {
+  let n = dir < 0 ? block.previousElementSibling : block.nextElementSibling;
+  while (n && !isContent(n)) n = dir < 0 ? n.previousElementSibling : n.nextElementSibling;
+  return n;
+}
+
+const videoIn = (b: Element | null) => b?.querySelector<HTMLElement>("iframe[src*='youtu'],iframe[src*='facebook.com/plugins/video'],video") ?? null;
 
 /**
  * Elementor-এর মতো ভিজুয়াল এডিটর:
@@ -63,7 +90,10 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
     el.setAttribute("data-lp-sel", "");
     const cs = d.defaultView!.getComputedStyle(el);
     const a = el.closest("a");
+    const block = blockOf(el);
     setSel({
+      video: videoIn(block)?.getAttribute("src") ?? (videoIn(block) ? "" : undefined),
+      countdown: block?.querySelector<HTMLElement>("[data-lp-countdown]")?.dataset.lpCountdown,
       tag: el.tagName.toLowerCase(),
       src: el instanceof HTMLImageElement ? el.getAttribute("src") || "" : undefined,
       alt: el instanceof HTMLImageElement ? el.alt : undefined,
@@ -174,6 +204,43 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
     if (added) select(added);
   }
 
+  /** পুরো সেকশনটা এক ধাপ উপরে/নিচে */
+  function moveBlock(dir: -1 | 1) {
+    const block = blockOf(selEl.current);
+    const next = block && neighbour(block, dir);
+    if (!block || !next) return;
+    snapshot();
+    if (dir < 0) next.before(block); else next.after(block);
+    setDirty(true);
+    block.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function setVideo(link: string) {
+    const v = videoEmbed(link.trim());
+    if (!v || !/^(https:\/\/|\/uploads\/)/.test(v.src)) { setMsg("YouTube বা Facebook ভিডিওর পুরো লিংক দিন"); return; }
+    setMsg("");
+    mutate((el) => {
+      const block = blockOf(el);
+      const old = videoIn(block);
+      if (!block || !old) return;
+      const n = el.ownerDocument.createElement(v.kind === "iframe" ? "iframe" : "video");
+      n.setAttribute("src", v.src);
+      if (v.kind === "iframe") { n.setAttribute("allowfullscreen", ""); n.setAttribute("loading", "lazy"); }
+      else { n.setAttribute("controls", ""); n.setAttribute("style", "width:100%;height:100%"); }
+      if (old.className) n.className = old.className;
+      old.replaceWith(n);
+      block.querySelectorAll("[data-lp-hint]").forEach((x) => x.remove());
+      block.querySelectorAll("p").forEach((x) => { if (x.textContent?.includes("VIDEO_ID")) x.remove(); });
+    });
+  }
+
+  const setCountdown = (v: string) => mutate((el) => {
+    const block = blockOf(el);
+    block?.querySelector("[data-lp-countdown]")?.setAttribute("data-lp-countdown", v);
+    // আগের টেমপ্লেটে কাস্টমারের চোখে পড়ার মতো একটা নির্দেশনার লাইন থাকত
+    block?.querySelectorAll("p").forEach((x) => { if (x.textContent?.includes("data-lp-countdown")) x.remove(); });
+  });
+
   const parentBlock = () => {
     const el = selEl.current;
     if (el?.parentElement && el.parentElement.tagName !== "BODY") select(el.parentElement);
@@ -217,6 +284,8 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
               <p className="font-semibold text-gray-900">কীভাবে এডিট করবেন</p>
               <p>• যেকোনো লেখায় ক্লিক করে সরাসরি টাইপ করুন।</p>
               <p>• ছবিতে ক্লিক করুন → ডান পাশে &quot;ছবি বদলান&quot;।</p>
+              <p>• সেকশন সাজাতে সেটাতে ক্লিক করে &quot;উপরে / নিচে&quot; চাপুন।</p>
+              <p>• ভিডিও বা টাইমারে ক্লিক করলে লিংক/সময় বদলানোর ঘর আসবে।</p>
               <p>• বাটন/লিংকে ক্লিক করে লিংক বদলান।</p>
               <p>• কোনো অংশ কপি বা মুছতে সেটাতে ক্লিক করে নিচের বাটন ব্যবহার করুন।</p>
               <p>• Ctrl+S চাপলেও সেভ হবে।</p>
@@ -228,6 +297,20 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
                 <span className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs">&lt;{sel.tag}&gt;</span>
                 <button onClick={parentBlock} className="text-xs text-teal-700">বড় অংশ সিলেক্ট ↑</button>
               </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => moveBlock(-1)} className="btn-outline py-1.5 text-sm"><ArrowUp size={14} /> সেকশন উপরে</button>
+                <button onClick={() => moveBlock(1)} className="btn-outline py-1.5 text-sm"><ArrowDown size={14} /> সেকশন নিচে</button>
+              </div>
+              {sel.video !== undefined && (
+                <div className="rounded-lg border border-teal-600 bg-teal-50 p-3">
+                  <label className="label" htmlFor="lp-video">ভিডিওর লিংক</label>
+                  <input id="lp-video" key={sel.video} className="input" placeholder="https://youtu.be/…" defaultValue={sel.video.includes("VIDEO_ID") ? "" : sel.video}
+                    onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={(e) => { if (e.target.value && e.target.value !== sel.video) setVideo(e.target.value); }} />
+                  <p className="mt-1 text-xs text-gray-600">YouTube বা Facebook ভিডিওর লিংক পেস্ট করে বাইরে ক্লিক করুন।</p>
+                </div>
+              )}
+              {sel.countdown !== undefined && <CountdownField key={sel.countdown} value={sel.countdown} onChange={setCountdown} />}
 
               <div>
                 <button onClick={() => fileRef.current?.click()} className="btn-outline w-full text-sm" disabled={uploading}>
@@ -269,6 +352,22 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
           )}
         </aside>
       )}
+    </div>
+  );
+}
+
+/** কাউন্টডাউন: প্রতি ভিজিটরের জন্য কয় ঘণ্টা, অথবা নির্দিষ্ট তারিখ-সময় (ঢাকার সময়) পর্যন্ত */
+function CountdownField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const hours = value.match(/^(\d+(?:\.\d+)?)h$/)?.[1];
+  const [byDate, setByDate] = useState(!hours);
+  return (
+    <div className="space-y-2 rounded-lg border border-teal-600 bg-teal-50 p-3">
+      <div className="label">কাউন্টডাউন টাইমার</div>
+      <label className="flex items-center gap-2"><input type="radio" checked={!byDate} onChange={() => setByDate(false)} /> প্রতি কাস্টমারের জন্য কয়েক ঘণ্টা</label>
+      <label className="flex items-center gap-2"><input type="radio" checked={byDate} onChange={() => setByDate(true)} /> নির্দিষ্ট তারিখ পর্যন্ত</label>
+      {byDate
+        ? <input type="datetime-local" aria-label="অফার শেষের তারিখ" className="input" defaultValue={hours ? "" : value.slice(0, 16)} onBlur={(e) => { if (e.target.value && e.target.value !== value) onChange(e.target.value); }} />
+        : <input type="number" aria-label="কয় ঘণ্টা" min={1} max={720} className="input" defaultValue={hours ?? 24} onBlur={(e) => { const h = Math.min(720, Math.max(1, Math.round(Number(e.target.value) || 24))); if (`${h}h` !== value) onChange(`${h}h`); }} />}
     </div>
   );
 }

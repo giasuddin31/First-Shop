@@ -4,12 +4,17 @@ import { Minus, Plus } from "lucide-react";
 import CheckoutForm, { type CheckoutLine, type CheckoutTexts, type Location } from "./CheckoutForm";
 import { taka } from "@/lib/format";
 import { useT } from "./LangProvider";
+import PackPicker from "./PackPicker";
+import { variantsLeft } from "@/lib/variants";
+import type { Pack } from "@/lib/packs";
+import type { Bump } from "@/app/actions/checkout";
 
 type LP = {
   id: string; slug: string; name: string; price: number; compareAtPrice: number | null; image: string | null;
   colors: { id: string; name: string; image: string | null; hex: string | null; swatch: string | null }[];
   sizes: { id: string; name: string; priceDiff: number }[];
   inStock: boolean; preselected: boolean;
+  packs?: Pack[]; variantStock?: Record<string, number> | null;
 };
 type Pick = { on: boolean; qty: number; colorId: string | null; sizeId: string | null };
 
@@ -30,9 +35,11 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
   );
   const set = (id: string, patch: Partial<Pick>) => setPicks((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
 
+  const [bumps, setBumps] = useState<(Bump & { qty: number })[]>([]);
+
   const lines: CheckoutLine[] = useMemo(
-    () =>
-      products
+    () => [
+      ...products
         .filter((p) => picks[p.id]?.on)
         .map((p) => {
           const k = picks[p.id];
@@ -45,7 +52,13 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
             quantity: k.qty, upsellOf: null,
           };
         }),
-    [products, picks],
+      // সাথে নেওয়া অফারের আইটেম — মূল প্রোডাক্ট বাদ দিলে এটাও থাকে না
+      ...bumps.filter((b) => picks[b.upsellOf]?.on && !picks[b.productId]?.on).map((b) => ({
+        key: `bump|${b.productId}`, productId: b.productId, name: b.name, image: b.image, price: b.price,
+        colorId: null, colorName: null, sizeId: null, sizeName: null, quantity: b.qty, upsellOf: b.upsellOf,
+      })),
+    ],
+    [products, picks, bumps],
   );
 
   return (
@@ -78,7 +91,7 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
                       {p.colors.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {p.colors.map((c) => (
-                            <button type="button" key={c.id} onClick={() => set(p.id, { colorId: c.id })} className={`flex items-center gap-1 rounded-lg border-2 px-2 py-1 text-xs ${k.colorId === c.id ? "border-brand" : "border-gray-200"}`}>
+                            <button type="button" title={variantsLeft(p, c.id, k.sizeId) <= 0 ? t("স্টকে নেই") : undefined} key={c.id} onClick={() => set(p.id, { colorId: c.id })} className={`flex items-center gap-1 rounded-lg border-2 px-2 py-1 text-xs ${k.colorId === c.id ? "border-brand" : "border-gray-200"} ${variantsLeft(p, c.id, k.sizeId) <= 0 ? "text-gray-400 line-through opacity-50" : ""}`}>
                               {c.swatch || c.image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={(c.swatch || c.image)!} alt="" className="h-5 w-5 rounded object-cover" />
@@ -91,10 +104,14 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
                       {p.sizes.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {p.sizes.map((s) => (
-                            <button type="button" key={s.id} onClick={() => set(p.id, { sizeId: s.id })} className={`rounded-lg border-2 px-3 py-1 text-xs font-medium ${k.sizeId === s.id ? "border-brand bg-brand text-white" : "border-gray-200"}`}>{s.name}</button>
+                            <button type="button" key={s.id} onClick={() => set(p.id, { sizeId: s.id })} className={`rounded-lg border-2 px-3 py-1 text-xs font-medium ${k.sizeId === s.id ? "border-brand bg-brand text-white" : "border-gray-200"} ${variantsLeft(p, k.colorId, s.id) <= 0 ? "line-through opacity-50" : ""}`}>{s.name}</button>
                           ))}
                         </div>
                       )}
+                      {(!p.colors.length || k.colorId) && (!p.sizes.length || k.sizeId) && variantsLeft(p, k.colorId, k.sizeId) <= 0 && (
+                        <p className="text-xs font-semibold text-red-600">{t("এই কালার/সাইজটি এখন স্টকে নেই, অন্যটা বাছাই করুন")}</p>
+                      )}
+                      <PackPicker packs={p.packs} unitPrice={p.price} extra={p.sizes.find((s) => s.id === k.sizeId)?.priceDiff ?? 0} qty={k.qty} onPick={(qty) => set(p.id, { qty })} />
                       <div className="flex items-center gap-2 text-sm">
                         {t("পরিমাণ")}:
                         <div className="flex items-center rounded border border-gray-300 bg-white">
@@ -117,10 +134,16 @@ export default function LandingCheckout({ products, locations, texts, landingSlu
         texts={texts}
         landingSlug={landingSlug}
         onQty={(key, q) => {
-          const id = key.split("|")[0];
+          const [id, sub] = key.split("|");
+          if (id === "bump") return setBumps((s) => s.map((b) => (b.productId === sub ? { ...b, qty: Math.max(1, Math.min(50, q)) } : b)));
           set(id, { qty: Math.max(1, Math.min(50, q)) });
         }}
-        onRemove={(key) => set(key.split("|")[0], { on: false })}
+        onRemove={(key) => {
+          const [id, sub] = key.split("|");
+          if (id === "bump") setBumps((s) => s.filter((b) => b.productId !== sub));
+          else set(id, { on: false });
+        }}
+        onAddBump={(b) => setBumps((s) => [...s.filter((x) => x.productId !== b.productId), { ...b, qty: 1 }])}
       />
     </div>
   );

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { quoteCart, type CartLineInput, type Quote } from "@/lib/pricing";
+import { offerText, quoteCart, type CartLineInput, type Quote } from "@/lib/pricing";
 import { normalizePhone } from "@/lib/format";
 import { clientInfo } from "@/lib/request";
 import { rateLimit } from "@/lib/rate-limit";
@@ -14,8 +14,12 @@ import { notifyNewOrder, sendCustomerSms, smsReady } from "@/lib/notify";
 import { fraudVerdict } from "@/lib/fraud-rules";
 import { issueOtp, verifyOtp } from "@/lib/otp";
 import { pushOrderToSheet } from "@/lib/integrations";
-import { moveStock, moveVariantStock, variantKey } from "@/lib/stock";
-import { asLang, translate } from "@/lib/i18n";
+import { moveStock, moveVariantStock, UserError, variantKey } from "@/lib/stock";
+import { refreshCustomer } from "@/lib/orders";
+import { ADVANCE_LABEL, advanceFor, cleanTrx } from "@/lib/advance";
+import { advanceAmount } from "@/lib/advance-amount";
+import { inStock } from "@/lib/catalog";
+import { asLang, localize, translate } from "@/lib/i18n";
 import { onlinePaymentEnabled, startPayment } from "@/lib/sslcommerz";
 
 const lineSchema = z.object({
@@ -74,7 +78,16 @@ const orderSchema = z.object({
   otp: z.string().trim().max(10).optional(), // ফোন যাচাইয়ের কোড (সেটিংসে OTP চালু থাকলে)
   // "COD" = ক্যাশ অন ডেলিভারি, "ONLINE" = SSLCommerz (bKash/Nagad/Rocket/কার্ড)
   payment: z.enum(["COD", "ONLINE"]).optional(),
+  // অগ্রিম ডেলিভারি চার্জ (চালু থাকলে): কোন উপায়ে, আর bKash/Nagad হলে TrxID
+  advanceMethod: z.enum(["BKASH", "NAGAD", "ONLINE"]).optional(),
+  advanceTrx: z.string().trim().max(30).optional(),
 });
+
+/** একই সারিতে একসাথে দুই ট্রানজ্যাকশন (ডেডলক, বা নতুন MariaDB-র 1020) — পুরোটা রোলব্যাক হয়, তাই আবার চেষ্টা নিরাপদ */
+function isWriteConflict(e: unknown) {
+  const x = e as { code?: string; message?: string; cause?: unknown };
+  return x.code === "P2034" || /deadlock|write conflict|changed since last read|\b1020\b/i.test(`${x.message ?? ""} ${JSON.stringify(x.cause ?? "")}`);
+}
 
 /** payUrl থাকলে কাস্টমারকে পেমেন্ট গেটওয়েতে পাঠাতে হবে */
 export type PlaceOrderResult = { ok: true; token: string; payUrl?: string } | { ok: false; error: string; otp?: boolean };
@@ -138,6 +151,20 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
   const online = d.payment === "ONLINE";
   if (online && !(await onlinePaymentEnabled())) return { ok: false, error: "অনলাইন পেমেন্ট এখন বন্ধ আছে, ক্যাশ অন ডেলিভারি সিলেক্ট করুন" };
 
+  const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true, advanceMode: true } }) : null;
+  // অগ্রিম ডেলিভারি চার্জ — অনলাইনে পুরো টাকা দিলে আলাদা অগ্রিম লাগে না
+  const adv = online ? null : await advanceFor(landing?.advanceMode);
+  const advance = adv ? advanceAmount(adv.fixed, q) : 0;
+  let advanceTrx: string | null = null;
+  if (adv && advance > 0) {
+    if (!d.advanceMethod || !adv.methods.some((m) => m.key === d.advanceMethod)) return { ok: false, error: "অগ্রিম ডেলিভারি চার্জ কীভাবে দেবেন সেটা বাছাই করুন" };
+    if (d.advanceMethod !== "ONLINE") {
+      advanceTrx = cleanTrx(d.advanceTrx);
+      if (!advanceTrx) return { ok: false, error: "টাকা পাঠিয়ে সঠিক TrxID লিখুন (SMS-এ আসা ৮-১২ অক্ষরের কোড)" };
+      if (await db.order.count({ where: { advanceTrx } })) return { ok: false, error: "এই TrxID দিয়ে আগেই একটি অর্ডার হয়েছে" };
+    }
+  }
+
   // কুরিয়ার রেশিও ফ্রড চেক — খুব কম হলে অর্ডার নেওয়া হয় না, কম হলে হোল্ডে যায়
   const verdict = await fraudVerdict(phone, fraud);
   if (verdict?.action === "block") return { ok: false, error: blockedMsg };
@@ -159,45 +186,45 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
   }
   const hold = verdict?.action === "hold";
 
-  const landing = d.landingSlug ? await db.landingPage.findUnique({ where: { slug: d.landingSlug }, select: { id: true } }) : null;
   const token = crypto.randomBytes(16).toString("base64url");
   const jar = await cookies();
   const vid = jar.get("vid")?.value;
 
-  let order;
-  try {
-    order = await db.$transaction(async (tx) => {
+  const create = () => db.$transaction(async (tx) => {
       // স্টক কমানো (স্টক ট্র্যাক করা প্রোডাক্টে)
       const qty = new Map<string, number>();
-      const tracked: [string, number][] = [];
+      const tracked: [string, number, string | undefined][] = [];
       for (const l of q.lines) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
       // কালার × সাইজ অনুযায়ী স্টক রাখা প্রোডাক্টে কোন ভ্যারিয়েন্ট থেকে কত যাবে
-      const variantQty = new Map<string, { pid: string; colorId: string | null; sizeId: string | null; label: string; n: number }>();
-      for (const [pid, n] of qty) {
+      const variantQty = new Map<string, { pid: string; colorId: string | null; sizeId: string | null; label: string; guard: boolean; n: number }>();
+      // সবসময় একই ক্রমে — একসাথে আসা অর্ডার যেন একে অন্যকে আটকে না দেয়
+      for (const [pid, n] of [...qty].sort(([a], [b]) => a.localeCompare(b))) {
         const p = await tx.product.findUnique({ where: { id: pid }, select: { trackStock: true, allowBackorder: true, stock: true, name: true, variantStock: true } });
         if (!p?.trackStock) continue;
-        if (!p.allowBackorder && p.stock < n) throw new Error(`"${p.name}" পর্যাপ্ত স্টকে নেই`);
-        tracked.push([pid, n]);
+        if (!p.allowBackorder && p.stock < n) throw new UserError(`"${p.name}" পর্যাপ্ত স্টকে নেই`);
+        tracked.push([pid, n, p.allowBackorder ? undefined : p.name]);
         if (!p.variantStock) continue;
         for (const l of q.lines.filter((x) => x.productId === pid)) {
           const k = variantKey(l.colorId, l.sizeId) + "|" + pid;
           const cur = variantQty.get(k);
-          variantQty.set(k, { pid, colorId: l.colorId, sizeId: l.sizeId, label: [p.name, l.color, l.size].filter(Boolean).join(" — "), n: (cur?.n ?? 0) + l.quantity });
+          variantQty.set(k, { pid, colorId: l.colorId, sizeId: l.sizeId, label: [p.name, l.color, l.size].filter(Boolean).join(" — "), guard: !p.allowBackorder, n: (cur?.n ?? 0) + l.quantity });
         }
         if (!p.allowBackorder) {
           for (const v of variantQty.values()) {
             if (v.pid !== pid) continue;
             const row = await tx.productVariant.findUnique({ where: { productId_colorId_sizeId: { productId: pid, colorId: v.colorId || "", sizeId: v.sizeId || "" } }, select: { stock: true } });
-            if ((row?.stock ?? 0) < v.n) throw new Error(`"${v.label}" পর্যাপ্ত স্টকে নেই`);
+            if ((row?.stock ?? 0) < v.n) throw new UserError(`"${v.label}" পর্যাপ্ত স্টকে নেই`);
           }
         }
       }
-      if (q.coupon) await tx.coupon.update({ where: { code: q.coupon.code }, data: { usedCount: { increment: 1 } } });
+      // শেষ কুপনটা একসাথে দুজন ব্যবহার করলে একজনই পাবে
+      if (q.coupon && !(await tx.$executeRaw`UPDATE \`Coupon\` SET \`usedCount\` = \`usedCount\` + 1 WHERE \`code\` = ${q.coupon.code} AND (\`maxUses\` IS NULL OR \`usedCount\` < \`maxUses\`)`))
+        throw new UserError("কুপনটির ব্যবহার সীমা শেষ");
 
       const customer = await tx.customer.upsert({
         where: { phone },
-        create: { phone, name: d.name, address: d.address, district: q.location!.name, ordersCount: 1, totalSpent: q.total },
-        update: { name: d.name, address: d.address, district: q.location!.name, ordersCount: { increment: 1 }, totalSpent: { increment: q.total }, lastOrderAt: new Date() },
+        create: { phone, name: d.name, address: d.address, district: q.location!.name },
+        update: { name: d.name, address: d.address, district: q.location!.name, lastOrderAt: new Date() },
       });
 
       // কেনা দাম অর্ডারে সেভ থাকে (লাভের রিপোর্টের জন্য) — কাস্টমারের কাছে যায় না
@@ -226,25 +253,41 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
           fraudRatio: verdict?.ratio ?? null,
           fraudNote: verdict?.note || null,
           items: { create: q.lines.map((l) => ({ ...l, costPrice: costs.get(l.productId) ?? null })) },
+          advanceDue: advance,
+          advanceMethod: advance ? ADVANCE_LABEL[d.advanceMethod!] : null,
+          advanceTrx,
           paymentMethod: online ? "SSLCOMMERZ" : "COD",
           logs: {
             create: [
               { message: online ? "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে, অনলাইন পেমেন্ট)" : "অর্ডার তৈরি হয়েছে (ওয়েবসাইট থেকে)" },
+              ...(advanceTrx ? [{ message: `কাস্টমার ${ADVANCE_LABEL[d.advanceMethod!]}-এ অগ্রিম ৳${advance} পাঠিয়েছেন বলেছেন, TrxID ${advanceTrx} — মিলিয়ে দেখে নিশ্চিত করুন` }] : []),
               ...(hold ? [{ message: `ডেলিভারি রেশিও ${verdict!.ratio}% (${verdict!.note}) — নিজে থেকে হোল্ডে রাখা হয়েছে, কল করে যাচাই করুন` }] : []),
             ],
           },
         },
         include: { items: true },
       });
-      for (const [pid, n] of tracked) await moveStock(tx, pid, -n, "ORDER", { orderId: o.id, note: `অর্ডার #${o.number}` });
-      for (const v of variantQty.values()) await moveVariantStock(tx, v.pid, v.colorId, v.sizeId, -v.n);
+      for (const [pid, n, guard] of tracked) await moveStock(tx, pid, -n, "ORDER", { orderId: o.id, guard, note: `অর্ডার #${o.number}` });
+      for (const v of variantQty.values()) await moveVariantStock(tx, v.pid, v.colorId, v.sizeId, -v.n, v.guard ? v.label : undefined);
+      await refreshCustomer(tx, customer.id);
       if (vid) await tx.abandonedCheckout.updateMany({ where: { visitorId: vid }, data: { recovered: true } });
       await tx.abandonedCheckout.updateMany({ where: { phone, recovered: false }, data: { recovered: true } });
       return o;
     });
-  } catch (e) {
-    return { ok: false, error: (e as Error).message || "অর্ডার সম্পন্ন করা যায়নি, আবার চেষ্টা করুন" };
+
+  let order: Awaited<ReturnType<typeof create>> | undefined;
+  for (let i = 0; !order; i++) {
+    try {
+      order = await create();
+    } catch (e) {
+      if (e instanceof UserError) return { ok: false, error: "@quote" + e.message };
+      // একই সময়ে অনেক অর্ডার এলে ডাটাবেস মাঝে মাঝে একটাকে আবার করতে বলে
+      if (i < 3 && isWriteConflict(e)) continue;
+      console.error("placeOrder", e);
+      return { ok: false, error: "অর্ডার সম্পন্ন করা যায়নি, আবার চেষ্টা করুন" };
+    }
   }
+  const placed = order;
 
   const ctx = await trackingContext();
   const url = (process.env.SITE_URL || "") + `/thank-you/${token}`;
@@ -252,25 +295,44 @@ async function placeOrderBn(input: z.input<typeof orderSchema>): Promise<PlaceOr
     await sendServerEvent(
       {
         name: "Purchase",
-        eventId: `purchase-${order.id}`,
+        eventId: `purchase-${placed.id}`,
         url,
-        value: order.total,
-        orderId: String(order.number),
-        contentIds: order.items.map((i) => i.productId!).filter(Boolean),
-        contents: order.items.map((i) => ({ id: i.productId || i.name, quantity: i.quantity, item_price: i.unitPrice })),
-        numItems: order.items.reduce((s, i) => s + i.quantity, 0),
-        user: { phone, name: d.name, district: order.district },
+        value: placed.total,
+        orderId: String(placed.number),
+        contentIds: placed.items.map((i) => i.productId!).filter(Boolean),
+        contents: placed.items.map((i) => ({ id: i.productId || i.name, quantity: i.quantity, item_price: i.unitPrice })),
+        numItems: placed.items.reduce((s, i) => s + i.quantity, 0),
+        user: { phone, name: d.name, district: placed.district },
       },
       ctx,
     );
-    await notifyNewOrder(order);
-    await pushOrderToSheet(order).catch((e) => console.error("Google Sheet", e));
+    await notifyNewOrder(placed);
+    await pushOrderToSheet(placed).catch((e) => console.error("Google Sheet", e));
   });
 
-  if (online) {
+  if (online || (advance > 0 && d.advanceMethod === "ONLINE")) {
     // অর্ডার তৈরি হয়ে গেছে; পেমেন্ট পেজ না খুললে থ্যাংক-ইউ পেজ থেকে আবার চেষ্টা করা যাবে
-    const pay = await startPayment(order.id);
+    const pay = await startPayment(placed.id);
     if (pay.ok) return { ok: true, token, payUrl: pay.url };
   }
   return { ok: true, token };
+}
+
+export type Bump = { productId: string; slug: string; name: string; image: string | null; price: number; offer: string; upsellOf: string };
+
+/** অর্ডার বাম্প: কার্টের প্রোডাক্টে অ্যাডমিন যে আপসেল অফার দিয়েছে, তার যেগুলো এখনো নেওয়া হয়নি (কালার/সাইজ বাছাই লাগে না এমন) */
+export async function getBumps(productIds: string[], langInput?: string): Promise<Bump[]> {
+  const lang = asLang(langInput);
+  const ids = z.array(z.string().max(40)).max(30).safeParse(productIds);
+  if (!ids.success || !ids.data.length) return [];
+  const rows = localize(lang, await db.productUpsell.findMany({
+    where: { productId: { in: ids.data }, upsellId: { notIn: ids.data }, upsell: { active: true, colors: { none: {} }, sizes: { none: {} } } },
+    orderBy: { sortOrder: "asc" },
+    include: { upsell: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } } },
+  }));
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => inStock(r.upsell) && !seen.has(r.upsellId) && seen.add(r.upsellId))
+    .slice(0, 2)
+    .map((r) => ({ productId: r.upsellId, slug: r.upsell.slug, name: r.upsell.name, image: r.upsell.images[0]?.url ?? null, price: r.upsell.price, offer: offerText(r.offerType, r.offerValue, lang), upsellOf: r.productId }));
 }

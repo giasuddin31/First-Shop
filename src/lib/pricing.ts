@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { packSaving, parsePacks } from "./packs";
 import { localize, placeName, translate, type Lang } from "./i18n";
 
 // কার্ট থেকে আসা একেকটা লাইন
@@ -137,6 +138,23 @@ export async function quoteCart(
       offerNote,
       points: Math.max(0, p.points) * l.quantity,
       mrp: p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice + (size?.priceDiff ?? 0) : null,
+    });
+  }
+
+  // প্যাক/কম্বো দাম: একই প্রোডাক্টের সব কালার/সাইজ মিলিয়ে পিস গোনা হয় (আপসেলের আলাদা অফার, তাই বাদ)
+  for (const pid of cartProductIds) {
+    const packs = parsePacks(byId.get(pid)?.packages);
+    const own = lines.filter((l) => l.productId === pid && !l.isUpsell);
+    const qty = own.reduce((s, l) => s + l.quantity, 0);
+    const saving = packs.length ? packSaving(byId.get(pid)!.price, packs, qty) : 0;
+    if (saving <= 0) continue;
+    let left = saving;
+    own.forEach((l, i) => {
+      const part = i === own.length - 1 ? left : Math.round((saving * l.quantity) / qty);
+      l.discount = Math.min(l.unitPrice * l.quantity, part);
+      left -= part;
+      l.lineTotal = l.unitPrice * l.quantity - l.discount;
+      l.offerNote = tr("প্যাক অফার");
     });
   }
 

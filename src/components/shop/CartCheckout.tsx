@@ -15,5 +15,6 @@ export default function CartCheckout({ locations, texts }: { locations: Location
         <Link href="/shop" className="btn-primary">{t("শপিং করুন")}</Link>
       </div>
     );
-  return <CheckoutForm lines={cart.lines} locations={locations} texts={texts} onQty={cart.setQty} onRemove={cart.remove} onDone={cart.clear} />;
+  return <CheckoutForm lines={cart.lines} locations={locations} texts={texts} onQty={cart.setQty} onRemove={cart.remove}
+      onAddBump={(b) => cart.add({ productId: b.productId, slug: b.slug, name: b.name, image: b.image, price: b.price, colorId: null, colorName: null, sizeId: null, sizeName: null, quantity: 1, upsellOf: b.upsellOf })} onDone={cart.clear} />;
 }

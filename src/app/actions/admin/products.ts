@@ -6,11 +6,12 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/format";
 import { moveStock, moveVariantStock, setStock, variantKey } from "@/lib/stock";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 
 const colorS = z.object({ id: z.string().optional(), name: z.string().min(1).max(60), nameEn: z.string().max(60).nullish(), hex: z.string().max(20).nullish(), swatch: z.string().max(300).nullish(), image: z.string().max(300).nullish() });
 const sizeS = z.object({ id: z.string().optional(), name: z.string().min(1).max(30), priceDiff: z.number().int() });
 const variantS = z.object({ c: z.number().int().min(-1), s: z.number().int().min(-1), stock: z.number().int().min(-1_000_000).max(1_000_000), orig: z.number().int().min(-1_000_000).max(1_000_000) });
+const packS = z.object({ name: z.string().trim().min(1).max(60), nameEn: z.string().trim().max(60).nullish(), qty: z.number().int().min(1).max(50), price: z.number().int().min(0) });
 const upsellS = z.object({ upsellId: z.string(), offerType: z.enum(["NONE", "FREE_DELIVERY", "PERCENT", "FIXED", "BUY2GET1"]), offerValue: z.number().int().min(0) });
 
 function json<T>(form: FormData, key: string, schema: z.ZodType<T>, fallback: T): T {
@@ -46,6 +47,7 @@ export async function saveProduct(form: FormData) {
   const sizes = json(form, "sizes", z.array(sizeS).max(40), []);
   const variants = json(form, "variants", z.array(variantS).max(1600), []);
   const upsells = json(form, "upsells", z.array(upsellS).max(10), []).filter((u) => u.upsellId !== id);
+  const packages = json(form, "packages", z.array(packS).max(8), []);
   const suggested = json(form, "suggested", z.array(z.string()).max(12), []).filter((s) => s !== id);
   const categoryId = str("categoryId");
 
@@ -61,6 +63,7 @@ export async function saveProduct(form: FormData) {
     points: Math.min(Math.max(int("points") || 0, 0), 100000),
     shortDescription: str("shortDescription"),
     description: str("description"),
+    packages: packages.length ? packages : Prisma.DbNull,
     categoryId,
     active: form.get("active") === "on",
     featured: form.get("featured") === "on",
@@ -160,7 +163,7 @@ export async function duplicateProduct(form: FormData) {
   void _i; void _c; void _u;
   const p = await db.product.create({
     data: {
-      ...rest, stock: 0, name: `${src.name} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "product"), active: false,
+      ...rest, packages: src.packages ?? Prisma.DbNull, stock: 0, name: `${src.name} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "product"), active: false,
       images: { create: images.map(({ url, alt, sortOrder }) => ({ url, alt, sortOrder })) },
       colors: { create: colors.map(({ name, nameEn, hex, swatch, image, sortOrder }) => ({ name, nameEn, hex, swatch, image, sortOrder })) },
       sizes: { create: sizes.map(({ name, priceDiff, sortOrder }) => ({ name, priceDiff, sortOrder })) },

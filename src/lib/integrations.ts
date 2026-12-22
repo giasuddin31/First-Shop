@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { getSetting } from "./settings";
 import { normalizePhone } from "./format";
+import { refreshCustomer } from "./orders";
 import { importProducts, type ImportRow, type ImportResult } from "./product-import";
 import type { OrderStatus } from "@/generated/prisma/client";
 
@@ -130,8 +131,8 @@ export async function importWooOrders(): Promise<{ created: number; skipped: num
       await db.$transaction(async (tx) => {
         const customer = await tx.customer.upsert({
           where: { phone },
-          create: { phone, name, address: w.billing?.address_1 || null, district, ordersCount: 1, totalSpent: total, firstOrderAt: createdAt, lastOrderAt: createdAt },
-          update: { ordersCount: { increment: 1 }, totalSpent: { increment: total } },
+          create: { phone, name, address: w.billing?.address_1 || null, district, firstOrderAt: createdAt, lastOrderAt: createdAt },
+          update: {},
         });
         await tx.order.create({
           data: {
@@ -150,6 +151,7 @@ export async function importWooOrders(): Promise<{ created: number; skipped: num
             logs: { create: { message: `WooCommerce থেকে ইমপোর্ট (অর্ডার #${w.number})` } },
           },
         });
+        await refreshCustomer(tx, customer.id);
       });
       created++;
     }

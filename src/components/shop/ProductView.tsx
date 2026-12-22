@@ -8,6 +8,9 @@ import { useCart } from "./CartProvider";
 import { track } from "@/lib/track-client";
 import { taka } from "@/lib/format";
 import { useT } from "./LangProvider";
+import PackPicker from "./PackPicker";
+import { variantsLeft } from "@/lib/variants";
+import { packSaving, type Pack } from "@/lib/packs";
 
 type Color = { id: string; name: string; hex?: string | null; swatch?: string | null; image: string | null };
 type Size = { id: string; name: string; priceDiff: number };
@@ -25,6 +28,7 @@ export type ProductViewData = {
   /** কালার/সাইজ অনুযায়ী স্টক: "colorId|sizeId" → কতটা আছে (চালু না থাকলে null) */
   variantStock?: Record<string, number> | null;
   upsells: Upsell[];
+  packs?: Pack[];
 };
 
 export default function ProductView({ product: p, children }: { product: ProductViewData; children?: React.ReactNode }) {
@@ -44,12 +48,7 @@ export default function ProductView({ product: p, children }: { product: Product
   const unit = p.price + (size?.priceDiff ?? 0);
   // কালার/সাইজ অনুযায়ী স্টক — কোনো কালার/সাইজ বাছাই না হলে বাকি সব মিলিয়ে দেখে
   const vs = p.variantStock;
-  const left = (cId: string | null, sId: string | null) => {
-    if (!vs) return Infinity;
-    const cs = p.colors.length ? (cId ? [cId] : p.colors.map((c) => c.id)) : [""];
-    const ss = p.sizes.length ? (sId ? [sId] : p.sizes.map((s) => s.id)) : [""];
-    return Math.max(0, ...cs.flatMap((c) => ss.map((s) => vs[`${c}|${s}`] ?? 0)));
-  };
+  const left = (cId: string | null, sId: string | null) => variantsLeft(p, cId, sId);
   const comboLeft = vs && (!p.colors.length || color) && (!p.sizes.length || size) ? left(color?.id ?? null, size?.id ?? null) : null;
   const off = p.compareAtPrice && p.compareAtPrice > p.price ? Math.round((1 - p.price / p.compareAtPrice) * 100) : 0;
 
@@ -115,7 +114,8 @@ export default function ProductView({ product: p, children }: { product: Product
   const touchX = useRef<number | null>(null);
   const shownUps = p.inStock ? p.upsells.filter((u) => u.inStock) : [];
   const chosenUps = shownUps.filter((u) => ups[u.id]?.on);
-  const bundleTotal = unit * qty + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
+  const packSave = packSaving(p.price, p.packs ?? [], qty);
+  const bundleTotal = unit * qty - packSave + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
 
   const waText = `${t("আমি এই প্রোডাক্টটি অর্ডার করতে চাই")}: ${p.name}${color ? `, ${t("কালার")}: ${color.name}` : ""}${size ? `, ${t("সাইজ")}: ${size.name}` : ""}, ${t("পরিমাণ")}: ${qty}`;
 
@@ -216,6 +216,13 @@ export default function ProductView({ product: p, children }: { product: Product
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {!!p.packs?.length && (
+          <div className="mt-5">
+            <div className="mb-2 text-sm font-semibold">{t("প্যাক বাছাই করুন — বেশি নিলে কম দাম")}</div>
+            <PackPicker packs={p.packs} unitPrice={p.price} extra={size?.priceDiff ?? 0} qty={qty} onPick={setQty} />
           </div>
         )}
 

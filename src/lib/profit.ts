@@ -1,4 +1,5 @@
 import "server-only";
+import { courierCash } from "./due";
 import { db } from "./db";
 import { getSettings, type Settings } from "./settings";
 import { dhakaDate } from "./sales-report";
@@ -69,7 +70,7 @@ export async function profitReport(opts: { from?: string | null; to?: string | n
       where: { createdAt: { gte: dayStart(from), lt: new Date(dayStart(to).getTime() + 864e5) } },
       take: 100000,
       select: {
-        status: true, total: true, deliveryCharge: true, courierCharge: true, codCollected: true, createdAt: true,
+        status: true, total: true, deliveryCharge: true, courierCharge: true, codCollected: true, advancePaid: true, createdAt: true,
         items: { select: { quantity: true, costPrice: true, product: { select: { costPrice: true } } } },
       },
     }),
@@ -104,9 +105,8 @@ export async function profitReport(opts: { from?: string | null; to?: string | n
       else r.productCost += c * i.quantity;
     }
     r.courier += courierCostOf(o, p);
-    // অনলাইনে আগেই পেমেন্ট হলে (codCollected আগে থেকেই true এবং ডেলিভারড নয়) COD চার্জ লাগে না
-    const codAmount = o.codCollected && o.status !== "DELIVERED" ? 0 : o.total;
-    r.cod += Math.round((codAmount * (Number(p.codPercent) || 0)) / 100);
+    // অনলাইনে/অগ্রিম পাওয়া টাকায় COD চার্জ লাগে না
+    r.cod += Math.round((courierCash(o) * (Number(p.codPercent) || 0)) / 100);
   }
 
   const adsByDay = new Map<string, typeof adRows>();

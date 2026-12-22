@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
+import { codDue } from "@/lib/due";
 import { taka, dateTime } from "@/lib/format";
 import PrintButton from "@/components/admin/PrintButton";
 
@@ -30,7 +31,8 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
         <div className="flex justify-between"><span>সাবটোটাল</span><span>{taka(o.subtotal)}</span></div>
         {o.discount > 0 && <div className="flex justify-between"><span>ছাড়</span><span>-{taka(o.discount)}</span></div>}
         <div className="flex justify-between"><span>ডেলিভারি</span><span>{taka(o.deliveryCharge)}</span></div>
-        <div className="flex justify-between border-t pt-1 text-base font-bold"><span>COD আদায়</span><span>{taka(o.total)}</span></div>
+        {o.advancePaid > 0 && <div className="flex justify-between"><span>আগে পাওয়া গেছে</span><span>-{taka(o.advancePaid)}</span></div>}
+        <div className="flex justify-between border-t pt-1 text-base font-bold"><span>COD আদায়</span><span>{taka(codDue(o))}</span></div>
       </div>
       {o.courierName && <div className="mt-4">কুরিয়ার: {o.courierName} {o.trackingCode && `· ${o.trackingCode}`}</div>}
       <p className="mt-8 text-center text-xs text-gray-500">আমাদের থেকে কেনার জন্য ধন্যবাদ!</p>
