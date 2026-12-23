@@ -7,7 +7,7 @@ import { CartProvider } from "@/components/shop/CartProvider";
 import Tracking from "@/components/shop/Tracking";
 import { HeaderAccount, HeaderCart, MobileMenu } from "@/components/shop/HeaderClient";
 import { SocialIcon, waLink, type SocialName } from "@/components/shop/SocialIcon";
-import { Banknote, Phone, MapPin } from "lucide-react";
+import { Banknote, Phone, MapPin, Search } from "lucide-react";
 import { PaymentMethods } from "@/components/shop/PaymentMethods";
 import { getLang } from "@/lib/i18n/server";
 import { localize, makeT } from "@/lib/i18n";
@@ -21,6 +21,7 @@ export async function generateMetadata() {
   return {
     title: { default: `${general.siteName} — ${general.tagline}`, template: `%s | ${general.siteName}` },
     description: general.tagline,
+    openGraph: { type: "website", siteName: general.siteName, title: `${general.siteName} — ${general.tagline}`, description: general.tagline, images: ["/brand/icon-512.png"] },
     icons: { icon: general.favicon || "/brand/icon-192.png", apple: "/brand/apple-touch-icon.png" },
   };
 }
@@ -40,6 +41,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     { href: "/shop", label: t("সব প্রোডাক্ট") },
     ...cats.slice(0, 4).map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
     { href: "/about", label: t("আমাদের সম্পর্কে") },
+    { href: "/track", label: t("অর্ডার ট্র্যাক") },
   ];
   const socials = (["facebook", "instagram", "youtube", "tiktok"] as SocialName[]).filter((s) => footer[s]);
 
@@ -62,11 +64,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
                 general.siteName
               )}
             </Link>
-            <nav className="ml-6 hidden flex-1 items-center gap-5 text-sm font-medium lg:flex">
-              {nav.map((n) => (
-                <Link key={n.href} href={n.href} className="hover:text-brand">{n.label}</Link>
-              ))}
-            </nav>
+            <SearchBox label={t("প্রোডাক্ট খুঁজুন...")} button={t("খুঁজুন")} className="mx-4 hidden max-w-2xl flex-1 lg:flex" />
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
               <LangSwitch />
               <HeaderAccount avatar={me?.avatar} name={me?.name} />
@@ -77,6 +75,13 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             </div>
           </div>
         </header>
+        {/* মোবাইলে সার্চ, ডেস্কটপে মেনু — স্ক্রল করলে সরে যায়, উপরের হেডার থাকে */}
+        <div className="border-b border-gray-200 bg-white">
+          <SearchBox label={t("প্রোডাক্ট খুঁজুন...")} button={t("খুঁজুন")} className="flex px-4 py-2 lg:hidden" />
+          <nav className="mx-auto hidden h-11 max-w-7xl items-center gap-6 px-4 text-sm font-medium lg:flex">
+            {nav.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap hover:text-brand">{n.label}</Link>)}
+          </nav>
+        </div>
 
         <main className="flex-1">{children}</main>
 
@@ -120,6 +125,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             <FooterCol title={t("আমার অ্যাকাউন্ট")}>
               <li><Link href="/account/login" className="hover:text-brand">{t("লগইন")}</Link></li>
               <li><Link href="/account" className="hover:text-brand">{t("আমার অর্ডার")}</Link></li>
+              <li><Link href="/track" className="hover:text-brand">{t("অর্ডার ট্র্যাক")}</Link></li>
               <li><Link href="/account" className="hover:text-brand">{t("পয়েন্ট ও গিফট")}</Link></li>
               <li><Link href="/cart" className="hover:text-brand">{t("কার্ট")}</Link></li>
             </FooterCol>
@@ -150,6 +156,16 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </div>
     </CartProvider>
     </LangProvider>
+  );
+}
+
+/** সাধারণ GET ফর্ম — জাভাস্ক্রিপ্ট ছাড়াও চলে */
+function SearchBox({ label, button, className }: { label: string; button: string; className: string }) {
+  return (
+    <form action="/shop" role="search" className={className}>
+      <input type="search" name="q" required maxLength={80} placeholder={label} aria-label={label} className="h-10 w-full min-w-0 rounded-l-lg border border-r-0 border-gray-300 bg-white px-3 text-sm outline-none focus:border-brand" />
+      <button aria-label={button} className="flex h-10 w-12 shrink-0 items-center justify-center rounded-r-lg bg-brand text-white"><Search size={18} /></button>
+    </form>
   );
 }
 

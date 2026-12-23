@@ -6,11 +6,14 @@ import { deliveryLocations } from "@/lib/locations";
 import { splitLandingHtml } from "@/lib/landing-html";
 import { currentAdmin } from "@/lib/auth";
 import LandingCheckout from "@/components/shop/LandingCheckout";
-import { CustomCode } from "@/components/shop/TrackingClient";
+import LandingScripts from "@/components/shop/LandingScripts";
 import ViewTracker from "@/components/shop/ViewTracker";
 import LandingWidgets from "@/components/shop/LandingWidgets";
 import { landingFontCss } from "@/lib/landing-sections";
 import { SocialIcon, waLink } from "@/components/shop/SocialIcon";
+import { onlinePaymentEnabled } from "@/lib/sslcommerz";
+import { advanceFor } from "@/lib/advance";
+import { parsePacks } from "@/lib/packs";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -26,6 +29,7 @@ const load = (slug: string) =>
               images: { orderBy: { sortOrder: "asc" }, take: 1 },
               colors: { orderBy: { sortOrder: "asc" } },
               sizes: { orderBy: { sortOrder: "asc" } },
+              variants: { select: { colorId: true, sizeId: true, stock: true } },
             },
           },
         },
@@ -40,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: lp.seoTitle || lp.title },
     description: lp.seoDescription || undefined,
-    openGraph: { images: lp.ogImage ? [lp.ogImage] : undefined },
+    openGraph: { type: "website", title: lp.seoTitle || lp.title, description: lp.seoDescription || undefined, images: lp.ogImage || lp.products[0]?.product.images[0]?.url || undefined },
   };
 }
 
@@ -52,7 +56,7 @@ export default async function LandingPage({ params }: Props) {
   if (!lp.published && !(await currentAdmin())) notFound();
 
   const [locations, { checkout, general, footer }] = await Promise.all([deliveryLocations(), getSettings("checkout", "general", "footer")]);
-  const { styles, body, scripts } = splitLandingHtml(lp.html);
+  const { styles, body, scripts, bodyClass, bodyStyle } = splitLandingHtml(lp.html);
   const products = lp.products
     .filter((x) => x.product.active)
     .map((x) => ({
@@ -62,21 +66,23 @@ export default async function LandingPage({ params }: Props) {
       sizes: x.product.sizes.map((s) => ({ id: s.id, name: s.name, priceDiff: s.priceDiff })),
       inStock: !x.product.trackStock || x.product.allowBackorder || x.product.stock > 0,
       preselected: x.preselected,
+      packs: parsePacks(x.product.packages),
+      variantStock: x.product.trackStock && x.product.variantStock && !x.product.allowBackorder ? Object.fromEntries(x.product.variants.map((v) => [`${v.colorId}|${v.sizeId}`, v.stock])) : null,
     }));
 
   return (
     <>
       {!lp.published && <div className="bg-amber-400 p-2 text-center text-sm font-semibold">প্রিভিউ — এই ল্যান্ডিং পেজ এখনো পাবলিশ করা হয়নি</div>}
       <ViewTracker items={products.map((p) => ({ id: p.id, name: p.name, price: p.price, quantity: 1 }))} name={lp.title} />
-      <div className="landing-content" dangerouslySetInnerHTML={{ __html: landingFontCss(lp.font) + styles + body }} />
+      <div dangerouslySetInnerHTML={{ __html: `${landingFontCss(lp.font)}${styles}<div class="landing-content ${bodyClass}" style="${bodyStyle}">${body}</div>` }} />
       <LandingWidgets slug={lp.slug} />
-      {scripts && <CustomCode html={scripts} target="body" />}
+      {scripts && <LandingScripts html={scripts} />}
       <section id="order" className="landing-checkout scroll-mt-4 bg-gray-50 px-4 py-10 font-sans text-gray-900">
         <div className="mx-auto max-w-6xl">
           <LandingCheckout
             products={products}
             locations={locations}
-            texts={{ ...checkout, title: lp.checkoutTitle || checkout.title }}
+            texts={{ title: lp.checkoutTitle || checkout.title, buttonText: checkout.buttonText, note: checkout.note, onlineNote: checkout.onlineNote, online: await onlinePaymentEnabled(), advance: await advanceFor(lp.advanceMode) }}
             landingSlug={lp.slug}
           />
         </div>

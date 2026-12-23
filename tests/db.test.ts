@@ -154,6 +154,57 @@ test("স্টক: ক্যান্সেলে ফেরত, আবার �
   }
 });
 
+test("কালার × সাইজ অনুযায়ী স্টক: শেষ হওয়া জোড়ায় এরর, ক্যান্সেলে সেই জোড়ায় ফেরত", async () => {
+  const { changeStatus } = await import("../src/lib/orders");
+  const { moveStock, moveVariantStock } = await import("../src/lib/stock");
+  const p = await db.product.create({
+    data: {
+      name: "Variant tee", slug: `${tag}-vt`, price: 500, stock: 0, variantStock: true,
+      colors: { create: [{ name: "Red", sortOrder: 0 }, { name: "Blue", sortOrder: 1 }] },
+      sizes: { create: [{ name: "M", sortOrder: 0 }, { name: "L", sortOrder: 1 }] },
+    },
+    include: { colors: { orderBy: { sortOrder: "asc" } }, sizes: { orderBy: { sortOrder: "asc" } } },
+  });
+  const [red, blue] = p.colors.map((c) => c.id);
+  const [m, l] = p.sizes.map((x) => x.id);
+  await db.$transaction(async (tx) => {
+    await moveVariantStock(tx, p.id, red, m, 2);
+    await moveVariantStock(tx, p.id, blue, l, 5);
+    await moveStock(tx, p.id, 7, "RESTOCK");
+  });
+  const o = await db.order.create({
+    data: {
+      publicToken: `${tag}-vt-${Math.random()}`, customerName: "x", phone: "01900000001", address: "x", district: "x", zone: "x", subtotal: 1, deliveryCharge: 0, total: 1,
+      items: { create: { productId: p.id, name: "Variant tee", color: "Red", size: "M", colorId: red, sizeId: m, unitPrice: 500, quantity: 2, lineTotal: 1000 } },
+    },
+  });
+  try {
+    // মোট স্টক ৭ হলেও Red/L একটাও নেই
+    const none = await quoteCart([{ productId: p.id, colorId: red, sizeId: l, quantity: 1 }], dhaka, null);
+    assert.equal(none.errors.length, 1);
+    assert.match(none.errors[0], /Red — L/);
+    const tooMany = await quoteCart([{ productId: p.id, colorId: red, sizeId: m, quantity: 3 }], dhaka, null);
+    assert.match(tooMany.errors[0], /মাত্র ২টি|মাত্র 2টি/);
+    const ok = await quoteCart([{ productId: p.id, colorId: red, sizeId: m, quantity: 2 }, { productId: p.id, colorId: blue, sizeId: l, quantity: 3 }], dhaka, null);
+    assert.deepEqual(ok.errors, []);
+    assert.equal(ok.lines[0].colorId, red);
+    assert.equal(ok.lines[0].sizeId, m);
+
+    // অর্ডার চালু অবস্থা থেকে ক্যান্সেল → Red/M এ ২টা ফেরত
+    await changeStatus(o.id, "CANCELLED", "test");
+    const v = async (c: string, s: string) => (await db.productVariant.findUnique({ where: { productId_colorId_sizeId: { productId: p.id, colorId: c, sizeId: s } } }))?.stock;
+    assert.equal(await v(red, m), 4);
+    assert.equal(await v(blue, l), 5);
+    assert.equal((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock, 9);
+    await changeStatus(o.id, "PENDING", "test");
+    assert.equal(await v(red, m), 2);
+    assert.equal((await db.product.findUniqueOrThrow({ where: { id: p.id } })).stock, 7);
+  } finally {
+    await db.order.delete({ where: { id: o.id } });
+    await db.product.delete({ where: { id: p.id } });
+  }
+});
+
 test("ডিফল্ট ক্যাটাগরি দুবার চালালেও ডুপ্লিকেট হয় না", async () => {
   const { addDefaultCategories, DEFAULT_CATEGORIES } = await import("../src/lib/default-categories");
   const before = new Set((await db.category.findMany({ select: { id: true } })).map((c) => c.id));

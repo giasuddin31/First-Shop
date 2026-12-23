@@ -69,3 +69,13 @@ export function videoEmbed(url?: string | null): { kind: "iframe" | "video"; src
     return { kind: "iframe", src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false` };
   return { kind: "video", src: url };
 }
+
+const MANUAL: Record<string, string> = { phone: "ফোন অর্ডার", facebook: "Facebook অর্ডার", whatsapp: "WhatsApp অর্ডার", shop: "দোকান থেকে", other: "হাতে তৈরি" };
+/** অর্ডার কোথা থেকে এসেছে (অ্যাডমিনে দেখানোর লেখা) */
+export function sourceLabel(source: string | null, landingTitle?: string | null) {
+  if (!source || source === "site") return "ওয়েবসাইট";
+  if (source.startsWith("landing:")) return `ল্যান্ডিং: ${landingTitle || source.slice(8)}`;
+  if (source.startsWith("manual:")) return MANUAL[source.slice(7)] ?? "হাতে তৈরি";
+  if (source.startsWith("woo:")) return "WooCommerce";
+  return source;
+}

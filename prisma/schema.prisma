@@ -110,6 +110,7 @@ model Product {
   unit             String? // পরিমাণ/ইউনিট, যেমন "৫ লিটার", "১ কেজি"
   unitEn           String? // খালি থাকলে "৫ লিটার" → "5 L" নিজে থেকে
   points           Int      @default(0) // কার্ডে "+১ পয়েন্ট" ব্যাজ
+  packages         Json? // প্যাক: [{ name, nameEn, qty, price }] — যেমন কম্বো ২ পিস ৯০০ টাকা
   sku              String?
   categoryId       String?
   category         Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -122,6 +123,8 @@ model Product {
   costPrice        Int? // কেনা দাম (শুধু অ্যাডমিন দেখে — স্টকের মূল্য হিসাবের জন্য)
   lowStockAlert    Int? // এর নিচে নামলে "স্টক কম" (খালি = সেটিংসের সংখ্যা)
   allowBackorder   Boolean  @default(false)
+  // চালু থাকলে স্টক কালার × সাইজ অনুযায়ী আলাদা (ProductVariant); stock = সবগুলোর যোগফল
+  variantStock     Boolean  @default(false)
   videoUrl         String? @db.Text // YouTube/Facebook লিংক বা আপলোড করা ভিডিও
   whatsappButton   Boolean  @default(true)
   seoTitle         String?
@@ -139,6 +142,7 @@ model Product {
   orderItems  OrderItem[]
   reviews     Review[]
   stockLogs   StockLog[]
+  variants    ProductVariant[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -173,6 +177,18 @@ model ProductSize {
   name      String
   priceDiff Int     @default(0) // এই সাইজে দাম কম/বেশি হলে
   sortOrder Int     @default(0)
+}
+
+// কালার × সাইজ অনুযায়ী স্টক। কালার/সাইজ না থাকলে আইডি "" (খালি)
+model ProductVariant {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorId   String  @default("")
+  sizeId    String  @default("")
+  stock     Int     @default(0)
+
+  @@unique([productId, colorId, sizeId])
 }
 
 model ProductUpsell {
@@ -248,6 +264,7 @@ model LandingPage {
   ogImage        String? @db.Text
   checkoutTitle  String?
   font           String? // বাংলা ফন্ট (খালি = সাইটের ফন্ট)
+  advanceMode    String           @default("DEFAULT") // অগ্রিম ডেলিভারি চার্জ: DEFAULT (সাইটের সেটিংস) / ON / OFF
   products       LandingProduct[]
   revisions      LandingRevision[]
   orders         Order[]
@@ -326,8 +343,21 @@ model Order {
   deliveryCharge Int
   total          Int
   couponCode     String?
-  paymentMethod  String      @default("COD")
+  paymentMethod  String      @default("COD") // "COD" বা "SSLCOMMERZ" (অনলাইন পেমেন্ট)
   codCollected   Boolean     @default(false)
+  // অনলাইন পেমেন্ট: UNPAID → PENDING (গেটওয়েতে গেছে) → PAID / FAILED / CANCELLED
+  paymentStatus  String      @default("UNPAID")
+  paymentTxnId   String?     @unique // আমাদের দেওয়া tran_id (প্রতি চেষ্টায় নতুন)
+  paymentRef     String?     // গেটওয়ের val_id / ব্যাংক ট্রানজ্যাকশন আইডি
+  paymentVia     String?     // bKash / Nagad / VISA ইত্যাদি (গেটওয়ে যা জানায়)
+  paidAmount     Int?
+  paidAt         DateTime?
+  // অগ্রিম: advanceDue = কত চাওয়া হয়েছে, advancePaid = ডেলিভারির আগে মোট কত পাওয়া গেছে
+  // (অগ্রিম + অনলাইন পেমেন্ট) — কুরিয়ারের COD থেকে বাদ যায়, হিসাব src/lib/due.ts-এ
+  advanceDue     Int         @default(0)
+  advancePaid    Int         @default(0)
+  advanceMethod  String? // bKash / Nagad / অনলাইন ইত্যাদি
+  advanceTrx     String? // কাস্টমারের দেওয়া TrxID — অ্যাডমিন মিলিয়ে নিশ্চিত করে
   courierName    String?
   trackingCode   String?
   consignmentId  String? // কুরিয়ারের কনসাইনমেন্ট আইডি (API দিয়ে পাঠালে)
@@ -356,6 +386,7 @@ model Order {
   @@index([phone])
   @@index([createdAt])
   @@index([consignmentId])
+  @@index([advanceTrx])
 }
 
 model OrderItem {
@@ -368,6 +399,8 @@ model OrderItem {
   image     String? @db.Text
   color     String?
   size      String?
+  colorId   String? // কোন কালার/সাইজ — ক্যান্সেলে সেই ভ্যারিয়েন্টের স্টক ফেরত যায়
+  sizeId    String?
   unitPrice Int
   quantity  Int
   discount  Int      @default(0)

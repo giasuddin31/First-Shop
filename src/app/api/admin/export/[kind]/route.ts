@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { currentAdmin } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { csvResponse } from "@/lib/csv";
+import { codDue } from "@/lib/due";
 import { stockReport, STATUS_TEXT } from "@/lib/stock-report";
 import { salesReport } from "@/lib/sales-report";
 import { profitReport } from "@/lib/profit";
@@ -29,7 +30,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     return csvResponse(`orders-${stamp}.csv`, [
       ["Invoice", "Name", "Phone", "Address", "District", "COD Amount", "Items", "Note", "Status", "Date"],
       ...orders.map((o) => [
-        o.number, o.customerName, o.phone, o.address, o.district, o.codCollected ? 0 : o.total,
+        o.number, o.customerName, o.phone, o.address, o.district, codDue(o),
         o.items.map((i) => `${i.name}${i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join("/")})` : ""} x${i.quantity}`).join("; "),
         o.notes || "", STATUS_LABEL[o.status], dateTime(o.createdAt),
       ]),

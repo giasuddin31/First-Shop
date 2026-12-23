@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { taka, dateTime, STATUS_LABEL } from "@/lib/format";
+import { taka, dateTime, sourceLabel, STATUS_LABEL } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import StatusSelect from "@/components/admin/StatusSelect";
 import { bulkOrderStatus } from "@/app/actions/admin/orders";
@@ -55,6 +55,7 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
   return (
     <div>
       <PageHeader title="অর্ডার ম্যানেজমেন্ট">
+        {canEdit && <Link href="/admin/orders/new" className="btn-primary text-sm">+ নতুন অর্ডার</Link>}
         {canEdit && couriers.length > 0 && <form action={syncAllShipped}><SubmitButton className="btn-outline text-sm">কুরিয়ার স্ট্যাটাস সিঙ্ক</SubmitButton></form>}
         <a href={`/api/admin/export/orders?${new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && ["status", "q", "from", "to"].includes(k)) as [string, string][])}`} className="btn-outline text-sm">CSV এক্সপোর্ট (কুরিয়ার)</a>
       </PageHeader>
@@ -104,7 +105,8 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
                   <tr key={o.id} className="border-t border-gray-100 align-top hover:bg-gray-50">
                     <td className="p-3"><input type="checkbox" name="ids" value={o.id} /></td>
                     <td className="py-3"><Link href={`/admin/orders/${o.id}`} className="font-semibold text-teal-700">#{o.number}</Link>
-                      {o.source?.startsWith("landing:") && <div className="text-xs text-purple-700">ল্যান্ডিং</div>}</td>
+                      {o.source?.startsWith("landing:") && <div className="text-xs text-purple-700">ল্যান্ডিং</div>}
+                      {o.source?.startsWith("manual:") && <div className="text-xs text-purple-700">{sourceLabel(o.source)}</div>}</td>
                     <td className="py-3">
                       <div className="font-medium">{o.customerName}</div>
                       <div className="text-gray-600">{o.phone} {blocked.has(o.phone) && <span className="rounded bg-red-600 px-1 text-xs text-white">ব্লকড</span>}</div>
@@ -113,7 +115,9 @@ export default async function Orders({ searchParams }: { searchParams: SP }) {
                       {h.all > 1 && <div className={`text-xs ${h.bad ? "text-red-600" : "text-gray-500"}`}>মোট {h.all}টি অর্ডার{h.bad ? `, ${h.bad}টি ক্যান্সেল/রিটার্ন` : ""}</div>}
                     </td>
                     <td className="max-w-xs py-3 text-xs">{o.items.map((i, k) => <div key={k}>{i.name}{i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join("/")})` : ""} × {i.quantity}</div>)}</td>
-                    <td className="py-3 text-right font-semibold">{taka(o.total)}</td>
+                    <td className="py-3 text-right font-semibold">{taka(o.total)}{o.paymentStatus === "PAID" && <div className="text-xs font-normal text-green-700">অনলাইনে পেইড</div>}
+                      {o.paymentStatus !== "PAID" && o.advancePaid > 0 && <div className="text-xs font-normal text-green-700">অগ্রিম {taka(o.advancePaid)} ✓</div>}
+                      {o.advanceDue > o.advancePaid && <div className="text-xs font-normal text-amber-700">{o.advanceTrx ? "অগ্রিম মিলিয়ে দেখুন" : "অগ্রিম বাকি"}</div>}</td>
                     <td className="py-3 pl-4"><StatusSelect id={o.id} status={o.status} disabled={!canEdit} /></td>
                     <td className="py-3 text-xs text-gray-500">{dateTime(o.createdAt)}</td>
                   </tr>

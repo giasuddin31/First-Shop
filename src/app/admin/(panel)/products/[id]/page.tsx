@@ -15,7 +15,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   const [p, cats, all] = await Promise.all([
     isNew ? null : db.product.findUnique({
       where: { id },
-      include: { images: { orderBy: { sortOrder: "asc" } }, colors: { orderBy: { sortOrder: "asc" } }, sizes: { orderBy: { sortOrder: "asc" } }, upsells: { orderBy: { sortOrder: "asc" } }, suggested: { orderBy: { sortOrder: "asc" } } },
+      include: { images: { orderBy: { sortOrder: "asc" } }, colors: { orderBy: { sortOrder: "asc" } }, sizes: { orderBy: { sortOrder: "asc" } }, upsells: { orderBy: { sortOrder: "asc" } }, suggested: { orderBy: { sortOrder: "asc" } }, variants: { select: { colorId: true, sizeId: true, stock: true } } },
     }),
     db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
     db.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, price: true } }),

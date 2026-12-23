@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizePhone, slugify, taka } from "../src/lib/format";
-import { splitLandingHtml } from "../src/lib/landing-html";
+import { scopeLandingCss, splitLandingHtml } from "../src/lib/landing-html";
 import { toCsv } from "../src/lib/csv";
 import { rateLimit } from "../src/lib/rate-limit";
 
@@ -30,6 +30,18 @@ test("ল্যান্ডিং HTML থেকে স্টাইল/স্ক
   assert.match(r.scripts, /x\(\)/);
   assert.match(r.scripts, /y\(\)/);
   assert.equal(r.body.trim(), "<h1>Hi</h1>");
+});
+
+test("ল্যান্ডিং-এর CSS চেকআউট ফর্মে লাগে না", () => {
+  const css = scopeLandingCss(`:root{--a:1}*{padding:0}body{overflow-x:hidden}h1,.card:is(.x,.y){color:red}body.open .menu{top:0}html body > .z{top:0}@media (min-width:9px){button{border:0}}@keyframes k{from{top:0}50%{top:1px}}`);
+  assert.equal(
+    css,
+    `.landing-content{--a:1}.landing-content *{padding:0}.landing-content{overflow-x:clip}.landing-content h1,.landing-content .card:is(.x,.y){color:red}.landing-content.open .menu, body.open .landing-content .menu{top:0}.landing-content > .z{top:0}@media (min-width:9px){.landing-content button{border:0}}@keyframes k{from{top:0}50%{top:1px}}`,
+  );
+  assert.equal(scopeLandingCss("a{color:red"), "a{color:red");
+  const r = splitLandingHtml(`<html><body class="dark" style='color:red'><p>x</p></body></html>`);
+  assert.equal(r.bodyClass, "dark");
+  assert.equal(r.bodyStyle, "color:red");
 });
 
 test("CSV-তে Excel ফর্মুলা ইনজেকশন আটকায়", () => {
@@ -182,4 +194,37 @@ test("WooCommerce প্রোডাক্ট → ইমপোর্টের �
   assert.equal(r.short, "Soft cotton");
   assert.equal(wooToRow({ id: 1, name: "x", price: "0", regular_price: "", sale_price: "" } as never, 3), null);
   assert.deepEqual(parseAccounts("act_123, 456 act_123 foo"), ["act_123", "act_456"]);
+});
+
+test("SSLCommerz পেমেন্ট যাচাই — টাকা, tran_id, স্ট্যাটাস না মিললে পরিশোধিত হবে না", async () => {
+  const { checkValidation } = await import("../src/lib/sslcommerz");
+  const order = { paymentTxnId: "NS12-abcdef0123", total: 1250 };
+  const ok = { status: "VALID", tran_id: "NS12-abcdef0123", amount: "1250.00", currency: "BDT" };
+  assert.equal(checkValidation(ok, order), null);
+  assert.equal(checkValidation({ ...ok, status: "VALIDATED" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, status: "INVALID_TRANSACTION" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, status: "FAILED" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, amount: "1249.99" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, amount: "abc" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, tran_id: "NS13-abcdef0123" }, order), null);
+  assert.notEqual(checkValidation({ ...ok, currency: "USD" }, order), null);
+  assert.notEqual(checkValidation(ok, { ...order, paymentTxnId: null }), null);
+});
+
+test("SSLCommerz ডিফল্টে টেস্ট মোড (sandbox), কী না থাকলে বন্ধ", async () => {
+  const { sslczConfig } = await import("../src/lib/sslcommerz");
+  const saved = { ...process.env };
+  delete process.env.SSLCOMMERZ_SANDBOX;
+  delete process.env.SSLCOMMERZ_STORE_ID;
+  delete process.env.SSLCOMMERZ_STORE_PASSWORD;
+  assert.equal(sslczConfig().sandbox, true);
+  assert.equal(sslczConfig().configured, false);
+  assert.match(sslczConfig().base, /sandbox\.sslcommerz\.com/);
+  process.env.SSLCOMMERZ_SANDBOX = "0";
+  process.env.SSLCOMMERZ_STORE_ID = "x";
+  process.env.SSLCOMMERZ_STORE_PASSWORD = "y";
+  assert.equal(sslczConfig().sandbox, false);
+  assert.equal(sslczConfig().configured, true);
+  assert.match(sslczConfig().base, /securepay\.sslcommerz\.com/);
+  process.env = saved;
 });

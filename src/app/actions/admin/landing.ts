@@ -77,6 +77,7 @@ export async function saveLandingSettings(form: FormData) {
       ogImage: s("ogImage"),
       checkoutTitle: s("checkoutTitle"),
       font: s("font"),
+      advanceMode: ["ON", "OFF"].includes(String(form.get("advanceMode"))) ? String(form.get("advanceMode")) : "DEFAULT",
       products: { deleteMany: {}, create: products.map((p, i) => ({ ...p, sortOrder: i })) },
     },
   });
@@ -97,7 +98,7 @@ export async function duplicateLanding(form: FormData) {
   const lp = await db.landingPage.create({
     data: {
       title: `${src.title} (কপি)`, slug: await uniqueSlug(`${src.slug}-copy`, "landingPage"), html: src.html,
-      seoTitle: src.seoTitle, seoDescription: src.seoDescription, ogImage: src.ogImage, checkoutTitle: src.checkoutTitle, font: src.font,
+      seoTitle: src.seoTitle, seoDescription: src.seoDescription, ogImage: src.ogImage, checkoutTitle: src.checkoutTitle, font: src.font, advanceMode: src.advanceMode,
       products: { create: src.products.map(({ productId, sortOrder, preselected }) => ({ productId, sortOrder, preselected })) },
     },
   });

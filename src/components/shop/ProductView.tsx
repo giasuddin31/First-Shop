@@ -8,6 +8,9 @@ import { useCart } from "./CartProvider";
 import { track } from "@/lib/track-client";
 import { taka } from "@/lib/format";
 import { useT } from "./LangProvider";
+import PackPicker from "./PackPicker";
+import { variantsLeft } from "@/lib/variants";
+import { packSaving, type Pack } from "@/lib/packs";
 
 type Color = { id: string; name: string; hex?: string | null; swatch?: string | null; image: string | null };
 type Size = { id: string; name: string; priceDiff: number };
@@ -22,7 +25,10 @@ export type ProductViewData = {
   images: { url: string; alt: string | null }[];
   colors: Color[]; sizes: Size[];
   inStock: boolean; lowStock: number | null; whatsapp: string | null;
+  /** কালার/সাইজ অনুযায়ী স্টক: "colorId|sizeId" → কতটা আছে (চালু না থাকলে null) */
+  variantStock?: Record<string, number> | null;
   upsells: Upsell[];
+  packs?: Pack[];
 };
 
 export default function ProductView({ product: p, children }: { product: ProductViewData; children?: React.ReactNode }) {
@@ -40,6 +46,10 @@ export default function ProductView({ product: p, children }: { product: Product
   const color = p.colors.find((c) => c.id === colorId) || null;
   const size = p.sizes.find((s) => s.id === sizeId) || null;
   const unit = p.price + (size?.priceDiff ?? 0);
+  // কালার/সাইজ অনুযায়ী স্টক — কোনো কালার/সাইজ বাছাই না হলে বাকি সব মিলিয়ে দেখে
+  const vs = p.variantStock;
+  const left = (cId: string | null, sId: string | null) => variantsLeft(p, cId, sId);
+  const comboLeft = vs && (!p.colors.length || color) && (!p.sizes.length || size) ? left(color?.id ?? null, size?.id ?? null) : null;
   const off = p.compareAtPrice && p.compareAtPrice > p.price ? Math.round((1 - p.price / p.compareAtPrice) * 100) : 0;
 
   const thumbs = useMemo(() => {
@@ -56,6 +66,8 @@ export default function ProductView({ product: p, children }: { product: Product
   function addAll(go: boolean) {
     if (p.colors.length && !color) return setErr(t("অনুগ্রহ করে একটি কালার সিলেক্ট করুন"));
     if (p.sizes.length && !size) return setErr(t("অনুগ্রহ করে একটি সাইজ সিলেক্ট করুন"));
+    if (comboLeft != null && comboLeft < qty)
+      return setErr(comboLeft <= 0 ? t("এই কালার/সাইজটি এখন স্টকে নেই, অন্যটা বাছাই করুন") : t("এই কালার/সাইজের মাত্র {n}টি আছে", { n: comboLeft }));
     for (const u of p.upsells) {
       const s = ups[u.id];
       if (!s?.on) continue;
@@ -90,12 +102,20 @@ export default function ProductView({ product: p, children }: { product: Product
     }
   }
 
+  // ছবির উপরের "অর্ডার" বাটন: Order Now এর মতোই; কালার/সাইজ বাকি থাকলে নিচের এরর মেসেজে স্ক্রল করে
+  const errRef = useRef<HTMLParagraphElement>(null);
+  function orderFromImage() {
+    addAll(true);
+    setTimeout(() => errRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }
+
   const imgIdx = Math.max(0, thumbs.indexOf(mainImg));
   const step = (d: number) => thumbs.length > 1 && setMainImg(thumbs[(imgIdx + d + thumbs.length) % thumbs.length]);
   const touchX = useRef<number | null>(null);
   const shownUps = p.inStock ? p.upsells.filter((u) => u.inStock) : [];
   const chosenUps = shownUps.filter((u) => ups[u.id]?.on);
-  const bundleTotal = unit * qty + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
+  const packSave = packSaving(p.price, p.packs ?? [], qty);
+  const bundleTotal = unit * qty - packSave + chosenUps.reduce((t, u) => t + u.price + (u.sizes.find((x) => x.id === ups[u.id]?.sizeId)?.priceDiff ?? 0), 0);
 
   const waText = `${t("আমি এই প্রোডাক্টটি অর্ডার করতে চাই")}: ${p.name}${color ? `, ${t("কালার")}: ${color.name}` : ""}${size ? `, ${t("সাইজ")}: ${size.name}` : ""}, ${t("পরিমাণ")}: ${qty}`;
 
@@ -122,6 +142,12 @@ export default function ProductView({ product: p, children }: { product: Product
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mainImg} alt={p.name} className="h-full w-full object-contain" fetchPriority="high" />
             ) : <NoImage name={p.name} big />}
+            {p.inStock && (
+              <button type="button" onClick={orderFromImage}
+                className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded-full bg-accent px-5 py-2 text-base font-bold text-white shadow-lg ring-2 ring-white/80 transition hover:brightness-110 active:scale-95">
+                <Zap size={17} /> {t("অর্ডার")}
+              </button>
+            )}
             {off > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{t("{n}% ছাড়", { n: off })}</span>}
             {thumbs.length > 1 && (
               <>
@@ -147,28 +173,34 @@ export default function ProductView({ product: p, children }: { product: Product
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             {p.unit && <span className="rounded-full bg-gray-100 px-3 py-0.5 text-gray-700">{p.unit}</span>}
             {(p.points ?? 0) > 0 && <span className="rounded-full bg-accent px-3 py-0.5 font-semibold text-white">{t("+{n} পয়েন্ট", { n: p.points! })}</span>}
-            {p.inStock && !p.lowStock && <span className="flex items-center gap-1 text-green-700"><Check size={15} /> {t("স্টকে আছে")}</span>}
+            {p.inStock && !p.lowStock && comboLeft !== 0 && <span className="flex items-center gap-1 text-green-700"><Check size={15} /> {t("স্টকে আছে")}</span>}
           </div>
         )}
         {p.shortDescription && <p className="mt-3 text-gray-700">{p.shortDescription}</p>}
         {!p.inStock && <p className="mt-3 font-semibold text-red-600">{t("দুঃখিত, প্রোডাক্টটি এখন স্টকে নেই")}</p>}
-        {p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">{t("মাত্র {n}টি বাকি আছে!", { n: p.lowStock })}</p>}
+        {comboLeft == null && p.lowStock && <p className="mt-3 text-sm font-semibold text-orange-600">{t("মাত্র {n}টি বাকি আছে!", { n: p.lowStock })}</p>}
+        {comboLeft != null && p.inStock && comboLeft <= 0 && <p className="mt-3 text-sm font-semibold text-red-600">{t("এই কালার/সাইজটি এখন স্টকে নেই, অন্যটা বাছাই করুন")}</p>}
+        {comboLeft != null && comboLeft > 0 && comboLeft <= 5 && <p className="mt-3 text-sm font-semibold text-orange-600">{t("মাত্র {n}টি বাকি আছে!", { n: comboLeft })}</p>}
 
         {p.colors.length > 0 && (
           <div className="mt-5">
             <div className="mb-2 text-sm"><span className="font-semibold">{t("কালার")}</span> · <span className="text-gray-600">{color?.name || t("একটা বাছাই করুন")}</span></div>
             <div className="flex flex-wrap gap-2.5">
-              {p.colors.map((c) => (
-                <button key={c.id} onClick={() => pickColor(c)} title={c.name} aria-label={c.name} aria-pressed={c.id === colorId}
-                  className={`rounded-full p-0.5 ring-2 ring-offset-2 transition ${c.id === colorId ? "ring-brand" : "ring-transparent hover:ring-gray-300"}`}>
+              {p.colors.map((c) => {
+                const out = left(c.id, sizeId) <= 0;
+                return (
+                <button key={c.id} onClick={() => pickColor(c)} title={out ? `${c.name} — ${t("স্টকে নেই")}` : c.name} aria-label={out ? `${c.name} — ${t("স্টকে নেই")}` : c.name} aria-pressed={c.id === colorId}
+                  className={`relative rounded-full p-0.5 ring-2 ring-offset-2 transition ${c.id === colorId ? "ring-brand" : "ring-transparent hover:ring-gray-300"} ${out ? "opacity-40" : ""}`}>
                   {c.swatch || c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={(c.swatch || c.image)!} alt="" className="h-11 w-11 rounded-full border border-gray-200 object-cover" />
                   ) : (
                     <span className="block h-11 w-11 rounded-full border border-gray-300" style={{ background: c.hex || "#eee" }} />
                   )}
+                  {out && <span aria-hidden className="absolute left-1/2 top-1/2 h-0.5 w-12 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-gray-700" />}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -178,11 +210,19 @@ export default function ProductView({ product: p, children }: { product: Product
             <div className="mb-2 text-sm"><span className="font-semibold">{t("সাইজ")}</span> · <span className="text-gray-600">{size?.name || t("একটা বাছাই করুন")}</span></div>
             <div className="flex flex-wrap gap-2">
               {p.sizes.map((s) => (
-                <button key={s.id} onClick={() => { setSizeId(s.id); setErr(""); }} className={`min-w-12 rounded-full border-2 px-4 py-1.5 text-sm font-medium ${s.id === sizeId ? "border-brand bg-brand text-white" : "border-gray-200 hover:border-gray-400"}`}>
+                <button key={s.id} onClick={() => { setSizeId(s.id); setErr(""); }} title={left(colorId, s.id) <= 0 ? t("স্টকে নেই") : undefined}
+                  className={`min-w-12 rounded-full border-2 px-4 py-1.5 text-sm font-medium ${s.id === sizeId ? "border-brand bg-brand text-white" : "border-gray-200 hover:border-gray-400"} ${left(colorId, s.id) <= 0 ? "text-gray-400 line-through opacity-60" : ""}`}>
                   {s.name}{s.priceDiff ? <span className="ml-1 text-xs opacity-80">({s.priceDiff > 0 ? "+" : "−"}{taka(Math.abs(s.priceDiff))})</span> : null}
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {!!p.packs?.length && (
+          <div className="mt-5">
+            <div className="mb-2 text-sm font-semibold">{t("প্যাক বাছাই করুন — বেশি নিলে কম দাম")}</div>
+            <PackPicker packs={p.packs} unitPrice={p.price} extra={size?.priceDiff ?? 0} qty={qty} onPick={setQty} />
           </div>
         )}
 
@@ -259,7 +299,7 @@ export default function ProductView({ product: p, children }: { product: Product
           </div>
         )}
 
-        {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+        {err && <p ref={errRef} className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
 
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button onClick={() => addAll(false)} disabled={!p.inStock} className="btn-primary rounded-full py-3.5 text-base">

@@ -36,7 +36,8 @@ export default async function Abandoned({ searchParams }: { searchParams: Promis
                 <td className="py-3 text-xs">{(a.cart as { name: string; quantity: number }[]).map((c, i) => <div key={i}>{c.name} × {c.quantity}</div>)}<div className="text-gray-400">{a.source}</div></td>
                 <td className="py-3 text-right">{taka(a.total)}</td>
                 <td className="py-3 pl-4 text-xs text-gray-500">{dateTime(a.updatedAt)}</td>
-                <td className="py-3">{a.phone && <div className="flex gap-2 text-xs"><a href={`tel:${a.phone}`} className="text-teal-700">কল</a><a href={waLink(a.phone)} target="_blank" rel="noopener noreferrer" className="text-green-700">WhatsApp</a></div>}</td>
+                <td className="py-3">{a.phone && <div className="flex gap-2 text-xs"><a href={`tel:${a.phone}`} className="text-teal-700">কল</a><a href={waLink(a.phone)} target="_blank" rel="noopener noreferrer" className="text-green-700">WhatsApp</a></div>}
+                  {!showRecovered && can(u.permissions, "orders.edit") && <Link href={`/admin/orders/new?abandoned=${a.id}`} className="mt-2 inline-block rounded bg-teal-700 px-2 py-1 text-xs text-white">অর্ডার তৈরি করুন</Link>}</td>
               </tr>
             ))}
             {!list.length && <tr><td colSpan={6} className="p-6 text-center text-gray-500">কিছু নেই</td></tr>}

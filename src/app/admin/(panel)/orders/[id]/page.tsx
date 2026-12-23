@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { taka, dateTime } from "@/lib/format";
+import { taka, dateTime, sourceLabel, STATUS_LABEL } from "@/lib/format";
+import { codDue } from "@/lib/due";
+import { editBlockReason } from "@/lib/manual-order";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import StatusSelect from "@/components/admin/StatusSelect";
 import { SubmitButton, ConfirmSubmit } from "@/components/admin/ui";
-import { updateOrder, deleteOrder, blockFromOrder } from "@/app/actions/admin/orders";
+import { updateOrder, deleteOrder, blockFromOrder, recordAdvance } from "@/app/actions/admin/orders";
 import { waLink } from "@/components/shop/SocialIcon";
 import { enabledCouriers } from "@/lib/couriers";
 import { getSetting } from "@/lib/settings";
@@ -38,6 +40,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
     <div className="max-w-6xl">
       <PageHeader title={`অর্ডার #${o.number}`}>
         <Link href="/admin/orders" className="btn-outline text-sm">← সব অর্ডার</Link>
+        {edit && !editBlockReason(o) && <Link href={`/admin/orders/${o.id}/edit`} className="btn-primary text-sm">প্রোডাক্ট/দাম এডিট</Link>}
         <Link href={`/admin/orders/${o.id}/invoice`} target="_blank" className="btn-outline text-sm">ইনভয়েস প্রিন্ট</Link>
         <a href={`tel:${o.phone}`} className="btn-outline text-sm">কল করুন</a>
         <a href={waLink(o.phone)} target="_blank" rel="noopener noreferrer" className="btn-outline text-sm">WhatsApp</a>
@@ -47,7 +50,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
         <div className="space-y-4 lg:col-span-2">
           <div className="card p-4">
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-sm text-gray-500">{dateTime(o.createdAt)} · {o.source === "site" ? "ওয়েবসাইট" : `ল্যান্ডিং: ${o.landingPage?.title || o.source}`}</div>
+              <div className="text-sm text-gray-500">{dateTime(o.createdAt)} · {sourceLabel(o.source, o.landingPage?.title)}</div>
               <StatusSelect id={o.id} status={o.status} disabled={!edit} />
             </div>
             <table className="w-full text-sm">
@@ -75,9 +78,38 @@ export default async function OrderDetail({ params, searchParams }: Props) {
               <div className="flex justify-between"><dt>সাবটোটাল</dt><dd>{taka(o.subtotal)}</dd></div>
               {o.discount > 0 && <div className="flex justify-between text-green-700"><dt>ছাড় {o.couponCode && `(${o.couponCode})`}</dt><dd>-{taka(o.discount)}</dd></div>}
               <div className="flex justify-between"><dt>ডেলিভারি ({o.zone})</dt><dd>{taka(o.deliveryCharge)}</dd></div>
-              <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>COD আদায়যোগ্য</dt><dd>{taka(o.total)}</dd></div>
+              <div className="flex justify-between border-t pt-1"><dt>মোট</dt><dd>{taka(o.total)}</dd></div>
+              {o.advancePaid > 0 && <div className="flex justify-between text-green-700"><dt>{o.paymentStatus === "PAID" ? "অনলাইনে পরিশোধিত ✓" : `অগ্রিম পাওয়া গেছে ✓${o.advanceMethod ? ` (${o.advanceMethod})` : ""}`}</dt><dd>-{taka(o.advancePaid)}</dd></div>}
+              <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>COD আদায়যোগ্য</dt><dd>{taka(codDue(o))}</dd></div>
+              {o.paymentMethod === "SSLCOMMERZ" && (
+                <div className="rounded bg-gray-50 p-2 text-xs text-gray-600">
+                  অনলাইন পেমেন্ট (SSLCommerz): <b>{PAY_LABEL[o.paymentStatus] ?? o.paymentStatus}</b>
+                  {o.paymentVia && <> · {o.paymentVia}</>}
+                  {o.paymentRef && <> · ref {o.paymentRef}</>}
+                  {o.paymentTxnId && <> · tran_id {o.paymentTxnId}</>}
+                </div>
+              )}
             </dl>
           </div>
+
+          {edit && o.paymentStatus !== "PAID" && !["DELIVERED", "CANCELLED", "RETURNED"].includes(o.status) && (
+            <form action={recordAdvance} className="card p-4 text-sm">
+              <input type="hidden" name="id" value={o.id} />
+              <h2 className="font-semibold">অগ্রিম টাকা (bKash / Nagad)</h2>
+              {o.advanceDue > o.advancePaid ? (
+                <p className="mt-1 rounded bg-amber-50 p-2 text-amber-900">
+                  অগ্রিম {taka(o.advanceDue)} চাওয়া হয়েছে ({o.advanceMethod}). {o.advanceTrx ? <>কাস্টমার TrxID দিয়েছেন <b>{o.advanceTrx}</b> — আপনার অ্যাপে মিলিয়ে দেখে নিচের বাটন চাপুন। টাকা না এলে ০ লিখে TrxID মুছে সেভ করুন।</> : "এখনো টাকা আসেনি।"}
+                </p>
+              ) : <p className="mt-1 text-xs text-gray-500">কাস্টমার আগে কিছু টাকা পাঠালে এখানে লিখুন — কুরিয়ারের COD থেকে বাদ যাবে।</p>}
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <label className="w-28 text-xs text-gray-500">টাকা<input name="amount" type="number" min={0} max={o.total} required defaultValue={o.advancePaid || o.advanceDue || ""} className="input py-1 text-sm text-gray-900" /></label>
+                <label className="w-32 text-xs text-gray-500">মাধ্যম<input name="method" list="adv-methods" defaultValue={o.advanceMethod || "bKash"} className="input py-1 text-sm text-gray-900" /></label>
+                <datalist id="adv-methods"><option value="bKash" /><option value="Nagad" /><option value="Rocket" /><option value="ব্যাংক" /></datalist>
+                <label className="w-36 text-xs text-gray-500">TrxID<input name="trx" defaultValue={o.advanceTrx || ""} className="input py-1 text-sm text-gray-900" /></label>
+                <SubmitButton className="btn-primary py-1.5 text-sm">টাকা পেয়েছি</SubmitButton>
+              </div>
+            </form>
+          )}
 
           <form action={updateOrder} className="card grid gap-3 p-4 sm:grid-cols-2">
             <input type="hidden" name="id" value={o.id} />
@@ -116,7 +148,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
                 <input type="hidden" name="id" value={o.id} />
                 <select name="courier" className="input w-auto py-1">{couriers.map((c) => <option key={c}>{c}</option>)}</select>
                 <SubmitButton className="btn-primary py-1 text-sm">কুরিয়ারে পাঠান</SubmitButton>
-                <p className="w-full text-xs text-gray-500">COD {taka(o.codCollected ? 0 : o.total)} সহ পার্সেল বুক হবে, অর্ডার &quot;কুরিয়ারে পাঠানো&quot; হয়ে যাবে।</p>
+                <p className="w-full text-xs text-gray-500">COD {taka(codDue(o))} সহ পার্সেল বুক হবে, অর্ডার &quot;কুরিয়ারে পাঠানো&quot; হয়ে যাবে।</p>
               </form>
             ) : (
               <p className="text-xs text-gray-500">{couriers.length ? "এই অর্ডার কুরিয়ারে পাঠানো যাবে না।" : "সেটিংস > কুরিয়ারে Steadfast, Pathao, RedX, Paperfly বা eCourier API দিলে এখান থেকে এক ক্লিকে পার্সেল বুক করা যাবে।"}</p>
@@ -155,7 +187,7 @@ export default async function OrderDetail({ params, searchParams }: Props) {
             <FraudPanel phone={o.phone} auto={courierCfg.fraudCheckEnabled} />
             {history.length > 0 && (
               <ul className="mt-3 space-y-1 border-t pt-2 text-xs">
-                {history.map((h) => <li key={h.id} className="flex justify-between"><Link href={`/admin/orders/${h.id}`} className="text-teal-700">#{h.number}</Link><span>{h.status}</span><span>{taka(h.total)}</span></li>)}
+                {history.map((h) => <li key={h.id} className="flex justify-between"><Link href={`/admin/orders/${h.id}`} className="text-teal-700">#{h.number}</Link><span>{STATUS_LABEL[h.status]}</span><span>{taka(h.total)}</span></li>)}
               </ul>
             )}
           </div>
@@ -173,3 +205,11 @@ export default async function OrderDetail({ params, searchParams }: Props) {
     </div>
   );
 }
+
+const PAY_LABEL: Record<string, string> = {
+  PAID: "পরিশোধিত",
+  PENDING: "অপেক্ষমাণ (কাস্টমার গেটওয়েতে)",
+  FAILED: "ব্যর্থ — COD হিসেবে ধরুন বা কাস্টমারকে আবার লিংক দিন",
+  CANCELLED: "কাস্টমার বাতিল করেছেন",
+  UNPAID: "পরিশোধ হয়নি",
+};

@@ -4,6 +4,7 @@ import NoImage from "./NoImage";
 import { taka } from "@/lib/format";
 import type { CardProduct } from "@/lib/catalog";
 import QuickAdd from "./QuickAdd";
+import ImageOrderButton from "./ImageOrderButton";
 import { useT } from "./LangProvider";
 
 /** প্রোডাক্ট কার্ড: পয়েন্ট ব্যাজ, ছাড়, নাম, ইউনিট/ছোট বিবরণ, দাম + MRP, গোল + বাটন */
@@ -15,6 +16,7 @@ export default function ProductCard({ p }: { p: CardProduct }) {
   const available = !p.trackStock || p.allowBackorder || p.stock > 0;
   return (
     <div className="group card relative flex flex-col overflow-hidden transition hover:shadow-md">
+      <div className="relative">
       <Link href={`/product/${p.slug}`} className="relative block aspect-square overflow-hidden bg-white">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -26,6 +28,8 @@ export default function ProductCard({ p }: { p: CardProduct }) {
         {off > 0 && <span className="absolute right-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{t("{n}% ছাড়", { n: off })}</span>}
         {!available && <span className="absolute inset-x-0 bottom-0 bg-gray-900/80 py-1 text-center text-xs font-semibold text-white">{t("স্টক আউট")}</span>}
       </Link>
+      {available && <ImageOrderButton p={{ id: p.id, slug: p.slug, name: p.name, price: p.price, image: img || null }} needsOptions={p._count.colors + p._count.sizes > 0} />}
+      </div>
       <div className="flex flex-1 flex-col p-3">
         <Link href={`/product/${p.slug}`} className="line-clamp-2 text-sm font-semibold leading-snug hover:text-brand" title={p.name}>{p.name}</Link>
         {p.unit && <p className="mt-0.5 text-xs font-medium text-gray-600">{p.unit}</p>}

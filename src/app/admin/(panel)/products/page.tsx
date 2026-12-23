@@ -54,7 +54,9 @@ export default async function Products({ searchParams }: { searchParams: Promise
                 <td>{taka(p.price)}</td>
                 <td>
                   {p.trackStock ? (
-                    edit ? (
+                    edit && p.variantStock ? (
+                      <Link href={`/admin/products/${p.id}#variant-stock`} className="hover:underline" title="কালার/সাইজ অনুযায়ী স্টক">{p.stock} <span className="text-xs text-gray-500">(ভ্যারিয়েন্ট)</span></Link>
+                    ) : edit ? (
                       <form action={quickStock} className="flex items-center gap-1">
                         <input type="hidden" name="id" value={p.id} />
                         <input name="stock" type="number" defaultValue={p.stock} className={`input w-20 py-1 ${p.stock <= 0 ? "border-red-400 text-red-600" : ""}`} />

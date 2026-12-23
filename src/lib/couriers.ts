@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { getSetting } from "./settings";
+import { codDue } from "./due";
 import type { OrderStatus } from "@/generated/prisma/client";
 
 // ─────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ export const isCourier = (s: unknown): s is CourierName => COURIER_NAMES.include
 
 type OrderForCourier = {
   id: string; number: number; customerName: string; phone: string; address: string; district: string;
-  total: number; codCollected: boolean; notes: string | null;
+  total: number; codCollected: boolean; advancePaid: number; notes: string | null;
   items: { name: string; quantity: number; color: string | null; size: string | null }[];
 };
 
@@ -53,7 +54,7 @@ async function steadfastBook(o: OrderForCourier): Promise<Booked> {
       recipient_name: o.customerName,
       recipient_phone: o.phone,
       recipient_address: `${o.address}, ${o.district}`.slice(0, 250),
-      cod_amount: o.codCollected ? 0 : o.total,
+      cod_amount: codDue(o),
       item_description: itemText(o),
       note: o.notes || "",
     }),
@@ -128,7 +129,7 @@ async function pathaoBook(o: OrderForCourier): Promise<Booked> {
       item_quantity: o.items.reduce((s, i) => s + i.quantity, 0),
       item_weight: Number(c.pathaoItemWeight) || 0.5,
       item_description: itemText(o),
-      amount_to_collect: o.codCollected ? 0 : o.total,
+      amount_to_collect: codDue(o),
     }),
   });
   const d = j?.data;
@@ -168,7 +169,7 @@ async function redxArea(district: string): Promise<{ id: number; name: string }>
 async function redxBook(o: OrderForCourier): Promise<Booked> {
   const { c, base, headers } = await redxBase();
   const area = await redxArea(o.district);
-  const cod = o.codCollected ? 0 : o.total;
+  const cod = codDue(o);
   const r = await fetch(`${base}/parcel`, {
     method: "POST",
     headers,
@@ -216,7 +217,7 @@ async function paperflyBook(o: OrderForCourier): Promise<Booked> {
       merOrderRef: String(o.number),
       pickMerchantName: c.paperflyPickupName, pickMerchantAddress: c.paperflyPickupAddress, pickMerchantThana: c.paperflyPickupThana,
       pickMerchantDistrict: c.paperflyPickupDistrict, pickupMerchantPhone: c.paperflyPickupPhone,
-      productSizeWeight: "standard", productBrief: itemText(o), packagePrice: String(o.codCollected ? 0 : o.total), deliveryOption: "regular",
+      productSizeWeight: "standard", productBrief: itemText(o), packagePrice: String(codDue(o)), deliveryOption: "regular",
       custname: o.customerName, custaddress: o.address.slice(0, 250), customerThana: o.district, customerDistrict: o.district, custPhone: o.phone, max_weight: "1",
     }),
     signal: AbortSignal.timeout(15000),
@@ -257,7 +258,7 @@ async function ecourierBook(o: OrderForCourier): Promise<Booked> {
     body: JSON.stringify({
       recipient_name: o.customerName, recipient_mobile: o.phone, recipient_city: o.district.slice(0, 40), recipient_area: o.district.slice(0, 40),
       recipient_thana: o.district.slice(0, 40), recipient_address: o.address.slice(0, 250), recipient_zip: "1000", package_code: c.ecourierPackageCode,
-      product_price: o.codCollected ? 0 : o.total, payment_method: "COD", product_id: String(o.number), parcel_detail: itemText(o),
+      product_price: codDue(o), payment_method: "COD", product_id: String(o.number), parcel_detail: itemText(o),
       number_of_item: o.items.reduce((s, i) => s + i.quantity, 0), actual_product_price: o.total, comments: o.notes || "",
     }),
     signal: AbortSignal.timeout(15000),
