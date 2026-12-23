@@ -16,13 +16,13 @@ export default function CategorySidebar({ tree, onNavigate }: { tree: CategoryNo
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(tree.filter(isOpenByDefault).map((n) => [n.id, true])));
 
   const row = "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors";
-  const on = "bg-brand/10 font-semibold text-brand";
-  const off = "text-gray-700 hover:bg-gray-100";
+  const on = "cat-on bg-brand/10 font-semibold text-brand";
+  const off = "cat-off text-gray-700 hover:bg-gray-100";
 
   return (
-    <nav aria-label={t("ক্যাটাগরি")} className="space-y-0.5">
+    <nav aria-label={t("ক্যাটাগরি")} className="site-cats space-y-0.5">
       <Link href="/shop" onClick={onNavigate} className={`${row} ${active === "__all" ? on : off}`}>
-        <LayoutGrid size={18} />
+        <LayoutGrid size={18} className="cat-all shrink-0" />
         <span className="flex-1 font-semibold">{t("সব প্রোডাক্ট")}</span>
       </Link>
       {tree.map((n) => {
@@ -39,16 +39,16 @@ export default function CategorySidebar({ tree, onNavigate }: { tree: CategoryNo
                   onClick={() => setOpen((o) => ({ ...o, [n.id]: !expanded }))}
                   aria-expanded={expanded}
                   aria-label={`${n.name} — ${(expanded ? t("সাব-ক্যাটাগরি বন্ধ") : t("সাব-ক্যাটাগরি খুলুন"))}`}
-                  className="-my-2 flex h-9 w-9 items-center justify-center rounded-md text-gray-400 hover:bg-gray-200 hover:text-gray-700"
+                  className="cat-arrow -my-2 flex h-9 w-9 items-center justify-center rounded-md text-gray-400 hover:bg-gray-200 hover:text-gray-700"
                 >
                   <ChevronRight size={16} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />
                 </button>
               ) : (
-                <ChevronRight size={16} className="mr-2.5 text-gray-300" aria-hidden />
+                <ChevronRight size={16} className="cat-arrow mr-2.5 text-gray-300" aria-hidden />
               )}
             </div>
             {hasKids && expanded && (
-              <div className="mb-1 ml-6 border-l border-gray-200 pl-2">
+              <div className="cat-kids mb-1 ml-6 border-l border-gray-200 pl-2">
                 {n.children.map((c) => (
                   <Link key={c.id} href={`/category/${c.slug}`} onClick={onNavigate}
                     className={`flex min-h-10 items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${active === c.slug ? on : off}`}>
@@ -71,7 +71,7 @@ export function WithSidebar({ tree, children }: { tree: CategoryNode[]; children
   return (
     <div className="mx-auto max-w-7xl gap-6 px-4 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
       <aside className="hidden lg:block">
-        <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-2">
+        <div className="site-cats-panel sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-2">
           <CategorySidebar tree={tree} />
         </div>
       </aside>

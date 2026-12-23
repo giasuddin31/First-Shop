@@ -66,6 +66,14 @@ html:has(header.sticky) { scroll-padding-top: 5rem; }
   .site-footer .soft { color: inherit; }
   .site-footer :is(.title, .site-logo) { color: var(--t-footer-title); }
   .site-footer li a:hover { color: var(--t-footer-title); text-decoration: underline; }
+  /* ক্যাটাগরি সাইডবার ও মোবাইল মেনু — হেডারের রঙে। আইকনের নিজের রং আছে, তাই সাদা ঘরে বসে */
+  :is(.site-cats-panel, .site-drawer) { background: var(--t-header); color: var(--t-header-text); border-color: color-mix(in srgb, var(--t-header-text) 20%, var(--t-header)); scrollbar-color: color-mix(in srgb, var(--t-header-text) 45%, var(--t-header)) transparent; }
+  .site-cats :is(.cat-off, .cat-arrow), .site-drawer .menu-title { color: inherit; }
+  .site-cats :is(.cat-off, .cat-arrow):hover, .site-drawer .menu-link:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+  .site-cats .cat-on { background: var(--t-button); color: var(--t-button-text); }
+  .site-cats .cat-kids, .site-drawer .menu-title { border-color: color-mix(in srgb, var(--t-header-text) 25%, var(--t-header)); }
+  .site-cats :is(svg, img).shrink-0 { box-sizing: content-box; padding: 0.25rem; background: #fff; border-radius: 0.375rem; }
+  .site-cats .cat-all { color: #374151; }
   /* লোগোর নিজের রং যেন গাঢ় হেডারে হারিয়ে না যায় */
   .site-logo img { background: #fff; border-radius: 0.5rem; padding: 0.25rem 0.375rem; object-fit: contain; }
 }
