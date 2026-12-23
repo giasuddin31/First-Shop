@@ -17,7 +17,7 @@ function Mini({ c }: { c: Look }) {
         {line(28, c.headerText)}<span className="h-3 w-8 rounded-sm" style={{ background: c.button }} />
       </span>
       <span className="flex h-4 items-center gap-1.5 px-2" style={{ background: c.nav }}>{line(14, c.navText)}{line(14, c.navText)}{line(14, c.navText)}</span>
-      <span className="block h-7 bg-white" />
+      <span className="block h-9 bg-white p-1"><span className="flex h-full w-1/4 flex-col justify-center gap-1 rounded-sm border border-gray-200 px-1" style={{ background: c.header }}>{line(18, c.headerText)}{line(18, c.headerText)}</span></span>
       <span className="flex h-9 flex-col justify-center gap-1.5 px-2" style={{ background: c.footer }}>{line(24, c.footerTitle)}{line(52, c.footerText)}</span>
     </span>
   );
@@ -38,7 +38,7 @@ export default function ThemePicker({ live, draft, brand, accent }: { live: stri
         <input type="hidden" name="_key" value="theme" />
         <input type="hidden" name="_back" value="/admin/theme" />
         <fieldset>
-          <legend className="mb-3 text-lg font-semibold">হেডার ও ফুটারের রং বাছুন</legend>
+          <legend className="mb-3 text-lg font-semibold">হেডার, ক্যাটাগরি মেনু ও ফুটারের রং বাছুন</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {options.map((o) => (
               <label key={o.id} className={`relative cursor-pointer rounded-xl border-2 p-2 focus-within:ring-2 focus-within:ring-brand/40 ${id === o.id ? "border-brand" : "border-gray-200 hover:border-gray-400"}`}>

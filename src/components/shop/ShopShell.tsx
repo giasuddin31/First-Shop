@@ -42,7 +42,7 @@ export default async function ShopShell({ children, draft = false, themeId }: { 
   return (
     <LangProvider lang={lang}>
     <CartProvider>
-      <div data-site-theme={theme?.id} style={{ ["--brand" as string]: general.primaryColor, ["--accent" as string]: general.accentColor, background: general.backgroundColor || "#ffffff", ...(theme && themeVars(theme)) }} className="flex min-h-screen flex-col">
+      <div data-shop-shell data-site-theme={theme?.id} style={{ ["--brand" as string]: general.primaryColor, ["--accent" as string]: general.accentColor, background: general.backgroundColor || "#ffffff", ...(theme && themeVars(theme)) }} className="flex min-h-screen flex-col">
         {!draft && <Tracking />}
         {general.announcement && (
           <div className="site-bar bg-brand px-4 py-1.5 text-center text-xs text-white sm:text-sm">{general.announcement}</div>
