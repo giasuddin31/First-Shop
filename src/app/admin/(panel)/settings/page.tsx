@@ -1,5 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
+import Link from "next/link";
 import { getSettings } from "@/lib/settings";
+import { getDraftSettings } from "@/lib/draft";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import SettingsForm from "@/components/admin/SettingsForm";
 
@@ -8,12 +10,13 @@ export const metadata = { title: "সেটিংস" };
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("settings.edit");
   const sp = await searchParams;
-  const s = await getSettings("general", "checkout", "notifications", "courier", "rewards");
+  const [{ general }, s] = await Promise.all([getDraftSettings("general"), getSettings("checkout", "notifications", "courier", "rewards")]);
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader title="সেটিংস" />
+    // খসড়া বাতিল করলে ফর্মের ঘরগুলো যেন লাইভ মানে ফেরে, তাই key
+    <div key={sp.discarded} className="max-w-3xl space-y-6">
+      <PageHeader title="সেটিংস"><Link href="/admin/theme" className="btn-outline text-sm">হেডার-ফুটারের কালার থিম →</Link></PageHeader>
       <Flash sp={sp} />
-      <SettingsForm settingKey="general" back="/admin/settings" values={s.general} title="সাইট ও যোগাযোগ" fields={[
+      <SettingsForm settingKey="general" back="/admin/settings" values={general} title="সাইট ও যোগাযোগ" description="এই অংশ হোমপেজে দেখা যায়, তাই সেভ করলে আগে খসড়ায় জমা হয়।" fields={[
         { name: "siteName", label: "সাইটের নাম / ব্র্যান্ড" },
         { name: "tagline", label: "ট্যাগলাইন" },
         { name: "taglineEn", label: "ট্যাগলাইন (English)", hint: "ইংরেজির ঘরগুলো খালি রাখলে কাস্টমার ইংরেজিতে দেখলেও বাংলাটাই দেখাবে" },

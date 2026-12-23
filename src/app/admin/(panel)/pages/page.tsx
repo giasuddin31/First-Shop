@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { getSetting } from "@/lib/settings";
+import { getDraftSettings } from "@/lib/draft";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import SettingsForm from "@/components/admin/SettingsForm";
 
@@ -10,9 +10,10 @@ export const metadata = { title: "পেজ ও ফুটার" };
 export default async function Pages({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("content.edit");
   const sp = await searchParams;
-  const [pages, footer] = await Promise.all([db.page.findMany({ orderBy: { title: "asc" } }), getSetting("footer")]);
+  const [pages, { footer }] = await Promise.all([db.page.findMany({ orderBy: { title: "asc" } }), getDraftSettings("footer")]);
   return (
-    <div className="max-w-4xl space-y-6">
+    // খসড়া বাতিল করলে ফর্মের ঘরগুলো যেন লাইভ মানে ফেরে, তাই key
+    <div key={sp.discarded} className="max-w-4xl space-y-6">
       <PageHeader title="পেজ ও ফুটার"><Link href="/admin/pages/new" className="btn-primary text-sm">+ নতুন পেজ</Link></PageHeader>
       <Flash sp={sp} />
       <div className="card divide-y">

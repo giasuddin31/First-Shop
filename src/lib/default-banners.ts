@@ -17,11 +17,16 @@ export const STARTER_BANNERS: { title: string; link: string }[] = [
   { title: "তাজা বাজার সরাসরি আপনার দরজায়", link: "/category/fruits-vegetables" },
 ];
 
+/** ডাটাবেসে বসানোর মতো করে সাজানো শুরুর ব্যানার */
+export const starterBannerRows = () =>
+  STARTER_BANNERS.map((b, i) => ({ title: b.title, image: `/banners/hero-${i + 1}.webp`, mobileImage: `/banners/hero-${i + 1}-m.webp`, link: b.link, placement: "hero", overlay: false }));
+
+type StarterRow = ReturnType<typeof starterBannerRows>[number];
 type BannerDb = {
   banner: {
     findFirst(args: { where: object }): Promise<unknown>;
     count(): Promise<number>;
-    create(args: { data: { title: string; image: string; mobileImage: string; link: string; placement: string; overlay: boolean; sortOrder: number } }): Promise<unknown>;
+    create(args: { data: StarterRow & { sortOrder: number } }): Promise<unknown>;
   };
 };
 
@@ -29,10 +34,9 @@ type BannerDb = {
 export async function addStarterBanners(db: BannerDb) {
   let added = 0;
   let order = await db.banner.count();
-  for (const [i, b] of STARTER_BANNERS.entries()) {
-    const image = `/banners/hero-${i + 1}.webp`;
-    if (await db.banner.findFirst({ where: { image } })) continue;
-    await db.banner.create({ data: { title: b.title, image, mobileImage: `/banners/hero-${i + 1}-m.webp`, link: b.link, placement: "hero", overlay: false, sortOrder: order++ } });
+  for (const row of starterBannerRows()) {
+    if (await db.banner.findFirst({ where: { image: row.image } })) continue;
+    await db.banner.create({ data: { ...row, sortOrder: order++ } });
     added++;
   }
   return added;

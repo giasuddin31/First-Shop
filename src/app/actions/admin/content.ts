@@ -1,5 +1,7 @@
 "use server";
-import { addStarterBanners } from "@/lib/default-banners";
+import { randomUUID } from "node:crypto";
+import { starterBannerRows } from "@/lib/default-banners";
+import { getDraftBanners, getDraftReviews, saveBannersDraft, saveReviewsDraft } from "@/lib/draft";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -32,61 +34,74 @@ export async function deletePage(form: FormData) {
   redirect("/admin/pages?deleted=1");
 }
 
+/** ডাটাবেসের ছোট ঘরে ১৯১ অক্ষর ধরে — বেশি হলে "আপডেট" আটকে যেত, তাই খসড়াতেই কেটে রাখা */
+const short = (form: FormData, k: string) => s(form, k)?.slice(0, 191) ?? null;
+
+/** ব্যানার/রিভিউর সব বদল খসড়ায় যায় — "হোমপেজে আপডেট করুন" চাপলে সাইটে আসে (src/lib/draft.ts) */
+function draftSaved(pending: boolean, hash = ""): never {
+  revalidatePath("/admin", "layout");
+  redirect(`/admin/content?${pending ? `draft=${Date.now().toString(36)}` : "saved=1"}${hash}`);
+}
+
+/** একই id থাকলে বদলায়, না থাকলে শেষে যোগ করে */
+const put = <T extends { id: string }>(list: T[], row: T) => (list.some((x) => x.id === row.id) ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row]);
+
+/** ids-এর ক্রমে সাজায়; ids-এ নেই এমন সারি শেষে থাকে */
+const inOrder = <T extends { id: string }>(list: T[], ids: string[]) => {
+  const at = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+  return [...list].sort((a, b) => at(a.id) - at(b.id));
+};
+
 export async function saveBanner(form: FormData) {
   await requireAdmin("content.edit");
-  const id = s(form, "id");
   const image = s(form, "image");
   if (!image) redirect("/admin/content?error=" + encodeURIComponent("ব্যানারের ছবি দিন"));
-  const data = { image: image!, mobileImage: s(form, "mobileImage"), title: s(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: s(form, "buttonText"), titleEn: s(form, "titleEn"), imageEn: s(form, "imageEn"), mobileImageEn: s(form, "mobileImageEn"), subtitleEn: s(form, "subtitleEn"), buttonTextEn: s(form, "buttonTextEn"), placement: s(form, "placement") === "card" ? "card" : "hero", overlay: form.get("overlay") === "on", active: form.get("active") === "on" };
-  if (id) await db.banner.update({ where: { id }, data });
-  else await db.banner.create({ data: { ...data, sortOrder: await db.banner.count() } });
-  revalidatePath("/");
-  redirect("/admin/content?saved=1");
+  const row = { id: s(form, "id") ?? randomUUID(), image, mobileImage: s(form, "mobileImage"), title: short(form, "title"), subtitle: s(form, "subtitle"), link: s(form, "link"), buttonText: short(form, "buttonText"), titleEn: short(form, "titleEn"), imageEn: s(form, "imageEn"), mobileImageEn: s(form, "mobileImageEn"), subtitleEn: s(form, "subtitleEn"), buttonTextEn: short(form, "buttonTextEn"), placement: s(form, "placement") === "card" ? "card" : "hero", overlay: form.get("overlay") === "on", active: form.get("active") === "on" };
+  draftSaved(await saveBannersDraft(put(await getDraftBanners(), row)));
 }
 
 /** নিত্য সংসারের শুরুর স্লাইডার ব্যানার — যেগুলো নেই শুধু সেগুলো যোগ হয় */
 export async function addStarterBannersAction() {
   await requireAdmin("content.edit");
-  const n = await addStarterBanners(db);
-  revalidatePath("/");
-  redirect(`/admin/content?banners=${n}`);
+  const list = await getDraftBanners();
+  const missing = starterBannerRows()
+    .filter((r) => !list.some((b) => b.image === r.image))
+    .map((r) => ({ id: randomUUID(), titleEn: null, subtitle: null, subtitleEn: null, imageEn: null, mobileImageEn: null, buttonText: null, buttonTextEn: null, active: true, ...r }));
+  if (missing.length) await saveBannersDraft([...list, ...missing]);
+  revalidatePath("/admin", "layout");
+  redirect(`/admin/content?banners=${missing.length}`);
 }
 
 export async function deleteBanner(form: FormData) {
   await requireAdmin("content.edit");
-  await db.banner.delete({ where: { id: String(form.get("id")) } });
-  revalidatePath("/");
-  redirect("/admin/content?deleted=1");
+  const id = String(form.get("id"));
+  draftSaved(await saveBannersDraft((await getDraftBanners()).filter((b) => b.id !== id)));
 }
 
 export async function reorderBanners(ids: string[]) {
   await requireAdmin("content.edit");
-  await db.$transaction(ids.map((id, i) => db.banner.update({ where: { id }, data: { sortOrder: i } })));
-  revalidatePath("/");
+  await saveBannersDraft(inOrder(await getDraftBanners(), ids));
+  revalidatePath("/admin", "layout");
 }
 
 export async function saveReview(form: FormData) {
   await requireAdmin("content.edit");
-  const id = s(form, "id");
-  const data = {
-    name: s(form, "name") || "কাস্টমার", text: s(form, "text") || "", rating: Math.min(5, Math.max(1, Number(form.get("rating")) || 5)),
+  const row = {
+    id: s(form, "id") ?? randomUUID(),
+    name: short(form, "name") || "কাস্টমার", text: s(form, "text") || "", rating: Math.min(5, Math.max(1, Number(form.get("rating")) || 5)),
     image: s(form, "image"), productId: s(form, "productId"), active: form.get("active") === "on", showHome: form.get("showHome") === "on",
   };
-  if (id) await db.review.update({ where: { id }, data });
-  else await db.review.create({ data: { ...data, sortOrder: await db.review.count() } });
-  revalidatePath("/");
-  redirect("/admin/content?saved=1#reviews");
+  draftSaved(await saveReviewsDraft(put(await getDraftReviews(), row)), "#reviews");
 }
 
 export async function deleteReview(form: FormData) {
   await requireAdmin("content.edit");
-  await db.review.delete({ where: { id: String(form.get("id")) } });
-  revalidatePath("/");
-  redirect("/admin/content?deleted=1#reviews");
+  const id = String(form.get("id"));
+  draftSaved(await saveReviewsDraft((await getDraftReviews()).filter((r) => r.id !== id)), "#reviews");
 }
 
 export async function reorderReviews(ids: string[]) {
   await requireAdmin("content.edit");
-  await db.$transaction(ids.map((id, i) => db.review.update({ where: { id }, data: { sortOrder: i } })));
-  revalidatePath("/");
+  await saveReviewsDraft(inOrder(await getDraftReviews(), ids));
+  revalidatePath("/admin", "layout");
 }

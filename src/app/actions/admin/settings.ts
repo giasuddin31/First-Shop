@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { DEFAULT_SETTINGS, saveSetting, type SettingKey } from "@/lib/settings";
+import { isDraftSetting, saveSettingDraft } from "@/lib/draft";
 import type { Permission } from "@/lib/permissions";
 
 const PERM: Record<SettingKey, Permission> = {
@@ -13,6 +14,7 @@ const PERM: Record<SettingKey, Permission> = {
   rewards: "settings.edit",
   inventory: "products.edit",
   tracking: "tracking.edit",
+  theme: "settings.edit",
   home: "content.edit",
   footer: "content.edit",
   fraud: "blocklist.edit",
@@ -39,7 +41,14 @@ export async function saveSettingsForm(form: FormData) {
   }
   // যে ঘরগুলো ফর্মে নেই সেগুলোর বুলিয়ান মান বদলাবে না
   for (const [k, def] of Object.entries(defaults)) if (typeof def === "boolean" && !form.has(`_has_${k}`)) delete out[k];
+  const to = (param: string) => `${back}${back.includes("?") ? "&" : "?"}${param}`;
+  // হোমপেজে দেখা যায় এমন সেটিংস আগে খসড়ায় জমা হয়, "হোমপেজে আপডেট করুন" চাপলে লাইভ হয়
+  if (isDraftSetting(key)) {
+    const pending = await saveSettingDraft(key, out as never);
+    revalidatePath("/admin", "layout");
+    redirect(to(pending ? `draft=${Date.now().toString(36)}` : "saved=1"));
+  }
   await saveSetting(key, out as never);
   revalidatePath("/", "layout");
-  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=1`);
+  redirect(to("saved=1"));
 }

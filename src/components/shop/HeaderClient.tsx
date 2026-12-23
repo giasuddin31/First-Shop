@@ -13,13 +13,13 @@ export function HeaderAccount({ avatar, name }: { avatar?: string | null; name?:
   const t = useT();
   if (name) {
     return (
-      <Link href="/account" className="rounded-full p-1 hover:bg-gray-100" aria-label={t("আমার অ্যাকাউন্ট")} title={`${t("আমার অ্যাকাউন্ট")} (${name})`}>
+      <Link href="/account" className="icon-btn rounded-full p-1 hover:bg-gray-100" aria-label={t("আমার অ্যাকাউন্ট")} title={`${t("আমার অ্যাকাউন্ট")} (${name})`}>
         <Avatar src={avatar} name={name} size={32} />
       </Link>
     );
   }
   return (
-    <Link href="/account" className="rounded-full p-2 hover:bg-gray-100" aria-label={t("আমার অ্যাকাউন্ট")} title={t("আমার অ্যাকাউন্ট")}>
+    <Link href="/account" className="icon-btn rounded-full p-2 hover:bg-gray-100" aria-label={t("আমার অ্যাকাউন্ট")} title={t("আমার অ্যাকাউন্ট")}>
       <UserRound size={22} />
     </Link>
   );
@@ -29,7 +29,7 @@ export function HeaderCart() {
   const { count, ready } = useCart();
   const t = useT();
   return (
-    <Link href="/cart" className="relative rounded-full p-2 hover:bg-gray-100" aria-label={t("কার্ট")}>
+    <Link href="/cart" className="icon-btn relative rounded-full p-2 hover:bg-gray-100" aria-label={t("কার্ট")}>
       <ShoppingBag size={22} />
       {ready && count > 0 && (
         <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs text-white">{count}</span>
