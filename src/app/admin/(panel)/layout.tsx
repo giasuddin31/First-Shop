@@ -1,4 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
+import { DRAFT_PARTS, pendingParts } from "@/lib/draft";
+import DraftBar from "@/components/admin/DraftBar";
 import AdminNav from "@/components/admin/AdminNav";
 import { logoutAction } from "@/app/actions/auth";
 import { LogOut, ExternalLink } from "lucide-react";
@@ -9,6 +11,7 @@ export const metadata = { title: { default: "অ্যাডমিন", template
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireAdmin();
+  const pending = await pendingParts(u.permissions);
   return (
     <div className="min-h-screen bg-gray-50 lg:flex">
       <AdminNav perms={u.permissions} />
@@ -18,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/account" className="text-sm"><b>{u.name}</b> <span className="text-gray-500">({u.roleName})</span></Link>
           <form action={logoutAction}><button className="flex items-center gap-1 text-sm text-gray-600 hover:text-red-600"><LogOut size={14} /> লগআউট</button></form>
         </header>
+        <DraftBar pending={pending.map((p) => DRAFT_PARTS[p].label)} />
         <main className="p-4 lg:p-6">{children}</main>
       </div>
     </div>

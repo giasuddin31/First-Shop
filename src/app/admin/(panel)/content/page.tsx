@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { bnNum } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth";
-import { getSetting } from "@/lib/settings";
+import { getDraftBanners, getDraftReviews, getDraftSettings } from "@/lib/draft";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import SortableList from "@/components/admin/SortableList";
 import { SingleMedia } from "@/components/admin/MediaInput";
@@ -46,26 +46,32 @@ function BannerForm({ b }: { b?: B }) {
   );
 }
 
+/** যোগ/এডিট/ডিলিট হলে তালিকা নতুন করে আঁকে (শুধু ক্রম বদলালে নয়) */
+const listKey = (rows: { id: string }[]) => JSON.stringify([...rows].sort((a, b) => a.id.localeCompare(b.id)));
+
 export default async function Content({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("content.edit");
   const sp = await searchParams;
-  const [home, banners, reviews, products] = await Promise.all([
-    getSetting("home"),
-    db.banner.findMany({ orderBy: { sortOrder: "asc" } }),
-    db.review.findMany({ orderBy: { sortOrder: "asc" }, include: { product: { select: { name: true } } } }),
+  const [{ home }, banners, reviews, products] = await Promise.all([
+    getDraftSettings("home"),
+    getDraftBanners(),
+    getDraftReviews(),
     db.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   return (
-    <div className="max-w-5xl space-y-6">
+    // খসড়া বাতিল করলে ফর্মের ঘরগুলো যেন লাইভ মানে ফেরে, তাই key
+    <div key={sp.discarded} className="max-w-5xl space-y-6">
       <PageHeader title="হোমপেজ কনটেন্ট" />
       <Flash sp={sp} />
-      {sp.banners != null && <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{Number(sp.banners) ? `✓ ${bnNum(sp.banners)}টি স্লাইডার ব্যানার যোগ হয়েছে।` : "শুরুর সব ব্যানার আগেই আছে।"}</div>}
+      <p className="text-sm text-gray-600">এই পেজে যা বদলাবেন সব আগে খসড়ায় জমা হয়। &quot;হোমপেজে আপডেট করুন&quot; না চাপা পর্যন্ত সাইট আগের মতোই থাকে।</p>
+      {sp.banners != null && <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{Number(sp.banners) ? `✓ ${bnNum(sp.banners)}টি স্লাইডার ব্যানার খসড়ায় যোগ হয়েছে।` : "শুরুর সব ব্যানার আগেই আছে।"}</div>}
 
       <section className="card p-5">
         <h2 className="mb-1 text-lg font-semibold">ব্যানার (স্লাইডার ও কার্ড)</h2>
         <p className="mb-3 text-sm text-gray-600">বড় স্লাইডার হোমপেজের সবার উপরে ৫ সেকেন্ড পরপর নিজে থেকে বদলায় (তীর, ডট ও মোবাইলে সোয়াইপ করেও বদলানো যায়)। যত খুশি ব্যানার রাখা যায়, টেনে ক্রম ঠিক করুন। ছোট কার্ডগুলো পাশাপাশি স্ক্রল করে দেখায়।</p>
         <form action={addStarterBannersAction} className="mb-3"><SubmitButton className="btn-outline text-sm">+ নিত্য সংসারের শুরুর স্লাইডার ব্যানার (১৪টা) যোগ করুন — যেগুলো নেই</SubmitButton></form>
         <SortableList
+          key={listKey(banners)}
           items={banners.map((b) => ({
             id: b.id, image: b.image,
             label: (
@@ -123,6 +129,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
       <section id="reviews" className="card p-5">
         <h2 className="mb-3 text-lg font-semibold">কাস্টমার রিভিউ</h2>
         <SortableList
+          key={listKey(reviews)}
           items={reviews.map((r) => ({
             id: r.id, image: r.image,
             label: (

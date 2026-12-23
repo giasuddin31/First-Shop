@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package, FolderTree, FileCode2, Users, UserX, ShieldBan, Ticket, Truck,
-  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X, Boxes, ReceiptText, TrendingUp, Megaphone, Plug,
+  Image as ImageIcon, FileText, BarChart3, Settings, UserCog, Menu, X, Boxes, ReceiptText, TrendingUp, Megaphone, Plug, Palette,
 } from "lucide-react";
 import { can, type Permission } from "@/lib/permissions";
 
@@ -24,6 +24,7 @@ const NAV: { href: string; label: string; icon: React.ElementType; perm: Permiss
   { href: "/admin/coupons", label: "কুপন / অফার", icon: Ticket, perm: "coupons.edit" },
   { href: "/admin/delivery", label: "ডেলিভারি চার্জ", icon: Truck, perm: "delivery.edit" },
   { href: "/admin/content", label: "হোম: ব্যানার ও রিভিউ", icon: ImageIcon, perm: "content.edit" },
+  { href: "/admin/theme", label: "কালার থিম", icon: Palette, perm: "settings.edit" },
   { href: "/admin/pages", label: "পেজ ও ফুটার", icon: FileText, perm: "content.edit" },
   { href: "/admin/tracking", label: "ট্র্যাকিং (Pixel/TikTok)", icon: BarChart3, perm: "tracking.edit" },
   { href: "/admin/settings", label: "সেটিংস", icon: Settings, perm: "settings.edit" },

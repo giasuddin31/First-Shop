@@ -1,4 +1,5 @@
 export default function Flash({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  if (sp.draft) return <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">✓ খসড়ায় সেভ হয়েছে। হোমপেজ এখনো আগের মতোই আছে — দেখাতে চাইলে উপরে <b>&quot;হোমপেজে আপডেট করুন&quot;</b> চাপুন।</div>;
   if (sp.saved) return <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">✓ সেভ হয়েছে</div>;
   if (sp.deleted) return <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">✓ ডিলিট হয়েছে</div>;
   if (sp.error) return <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{String(sp.error)}</div>;

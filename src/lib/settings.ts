@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
     // দোকানের পেজের ব্যাকগ্রাউন্ড (হালকা ক্রিম)
     backgroundColor: "#f5f3ea",
   },
+  // হেডার-ফুটারের কালার থিম (src/lib/site-themes.ts)। "classic" = আগের ডিজাইন
+  theme: { id: "classic" },
   home: {
     // বাম পাশে আইকনসহ ক্যাটাগরি মেনু (হোম, সব প্রোডাক্ট ও ক্যাটাগরি পেজে)
     categorySidebar: true,

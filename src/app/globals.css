@@ -49,3 +49,23 @@ html:has(header.sticky) { scroll-padding-top: 5rem; }
 }
 /* রেডি সেকশনের নির্দেশনার লাইন শুধু এডিটরে */
 .landing-content [data-lp-hint] { display: none; }
+
+/* হেডার-ফুটারের কালার থিম (src/lib/site-themes.ts)। থিম না বাছলে [data-site-theme] থাকে না, তাই আগের ডিজাইনে কিছু বদলায় না */
+[data-site-theme] {
+  .site-bar { background: var(--t-bar); color: var(--t-bar-text); }
+  .site-header { background: var(--t-header); color: var(--t-header-text); border-color: color-mix(in srgb, var(--t-header-text) 15%, var(--t-header)); }
+  .site-nav { background: var(--t-nav); color: var(--t-nav-text); border-color: color-mix(in srgb, var(--t-nav-text) 15%, var(--t-nav)); }
+  input[type="search"] { color: #111827; }
+  .site-nav nav a:hover { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+  .site-header .icon-btn:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+  :is(.site-header, .site-nav) :is(.btn-accent, .search-btn) { background: var(--t-button); color: var(--t-button-text); }
+  .site-header .btn-accent:hover { filter: brightness(0.93); }
+  .site-header .site-logo { color: inherit; }
+  .site-footer { background: var(--t-footer); color: var(--t-footer-text); border-color: color-mix(in srgb, var(--t-footer-text) 25%, var(--t-footer)); }
+  .site-footer .site-footer-end { border-color: color-mix(in srgb, var(--t-footer-text) 25%, var(--t-footer)); }
+  .site-footer .soft { color: inherit; }
+  .site-footer :is(.title, .site-logo) { color: var(--t-footer-title); }
+  .site-footer li a:hover { color: var(--t-footer-title); text-decoration: underline; }
+  /* লোগোর নিজের রং যেন গাঢ় হেডারে হারিয়ে না যায় */
+  .site-logo img { background: #fff; border-radius: 0.5rem; padding: 0.25rem 0.375rem; object-fit: contain; }
+}

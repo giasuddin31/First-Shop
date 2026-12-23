@@ -228,3 +228,20 @@ test("SSLCommerz ডিফল্টে টেস্ট মোড (sandbox), ক�
   assert.match(sslczConfig().base, /securepay\.sslcommerz\.com/);
   process.env = saved;
 });
+
+test("কালার থিম: ১০টা আলাদা থিম, আর প্রতিটায় লেখা স্পষ্ট পড়া যায় (কনট্রাস্ট ৪.৫+)", async () => {
+  const { SITE_THEMES, siteTheme } = await import("../src/lib/site-themes");
+  assert.equal(new Set(SITE_THEMES.map((t) => t.id)).size, 10);
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const t of SITE_THEMES)
+    for (const [bg, fg] of [[t.bar, t.barText], [t.header, t.headerText], [t.nav, t.navText], [t.button, t.buttonText], [t.footer, t.footerText], [t.footer, t.footerTitle]]) {
+      const [hi, lo] = [lum(bg), lum(fg)].sort((a, b) => b - a);
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      assert.ok(ratio >= 4.5, `${t.id}: ${fg} on ${bg} = ${ratio.toFixed(2)}`);
+    }
+  assert.equal(siteTheme("classic"), null);
+  assert.equal(siteTheme("মুছে-ফেলা-থিম"), null);
+});
