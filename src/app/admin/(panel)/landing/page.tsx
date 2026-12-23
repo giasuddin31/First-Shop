@@ -38,7 +38,7 @@ export default async function Landings({ searchParams }: { searchParams: Promise
       <form action={createLanding} className="card space-y-3 p-5">
         <h2 className="text-lg font-semibold">নতুন ল্যান্ডিং পেজ</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-600">
-          <li>Claude-এ ল্যান্ডিং পেজ ডিজাইন করে HTML কোড কপি করুন (অর্ডার বাটনের লিংক <code className="rounded bg-gray-100 px-1">#order</code> রাখতে বলুন)।</li>
+          <li>Claude-এ ল্যান্ডিং পেজ ডিজাইন করে HTML কোড কপি করুন (অর্ডার বাটনের লিংক <code className="rounded bg-gray-100 px-1">#order</code> রাখতে বলুন, আর Tailwind/Bootstrap ছাড়া সাধারণ CSS দিতে বলুন)।</li>
           <li>নিচের বক্সে পেস্ট করে &quot;তৈরি করুন&quot; চাপুন।</li>
           <li>এরপর ভিজুয়াল এডিটরে লেখা/ছবি বদলান, প্রোডাক্ট বাছাই করুন, পাবলিশ করুন। চেকআউট নিজে থেকেই নিচে যুক্ত হবে।</li>
         </ol>

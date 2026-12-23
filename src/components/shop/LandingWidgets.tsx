@@ -7,6 +7,17 @@ import { useEffect } from "react";
  * data-lp-countdown="2026-12-31T23:59" → নির্দিষ্ট সময় পর্যন্ত (ঢাকার সময়)
  */
 export default function LandingWidgets({ slug }: { slug: string }) {
+  // অর্ডার বাটন সবসময় চেকআউটে নেয় — পেস্ট করা ডিজাইনে id="order" নামে অন্য সেকশন থাকলেও
+  useEffect(() => {
+    const go = (e: MouseEvent) => {
+      if (!(e.target as Element).closest?.('.landing-content a[href="#order"]')) return;
+      e.preventDefault();
+      document.querySelector(".landing-checkout")?.scrollIntoView({ behavior: "smooth" });
+    };
+    document.addEventListener("click", go);
+    return () => document.removeEventListener("click", go);
+  }, []);
+
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>("[data-lp-countdown]"));
     if (!els.length) return;

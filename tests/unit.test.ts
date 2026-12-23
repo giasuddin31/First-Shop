@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizePhone, slugify, taka } from "../src/lib/format";
-import { splitLandingHtml } from "../src/lib/landing-html";
+import { scopeLandingCss, splitLandingHtml } from "../src/lib/landing-html";
 import { toCsv } from "../src/lib/csv";
 import { rateLimit } from "../src/lib/rate-limit";
 
@@ -30,6 +30,18 @@ test("ল্যান্ডিং HTML থেকে স্টাইল/স্ক
   assert.match(r.scripts, /x\(\)/);
   assert.match(r.scripts, /y\(\)/);
   assert.equal(r.body.trim(), "<h1>Hi</h1>");
+});
+
+test("ল্যান্ডিং-এর CSS চেকআউট ফর্মে লাগে না", () => {
+  const css = scopeLandingCss(`:root{--a:1}*{padding:0}body{overflow-x:hidden}h1,.card:is(.x,.y){color:red}body.open .menu{top:0}html body > .z{top:0}@media (min-width:9px){button{border:0}}@keyframes k{from{top:0}50%{top:1px}}`);
+  assert.equal(
+    css,
+    `.landing-content{--a:1}.landing-content *{padding:0}.landing-content{overflow-x:clip}.landing-content h1,.landing-content .card:is(.x,.y){color:red}.landing-content.open .menu, body.open .landing-content .menu{top:0}.landing-content > .z{top:0}@media (min-width:9px){.landing-content button{border:0}}@keyframes k{from{top:0}50%{top:1px}}`,
+  );
+  assert.equal(scopeLandingCss("a{color:red"), "a{color:red");
+  const r = splitLandingHtml(`<html><body class="dark" style='color:red'><p>x</p></body></html>`);
+  assert.equal(r.bodyClass, "dark");
+  assert.equal(r.bodyStyle, "color:red");
 });
 
 test("CSV-তে Excel ফর্মুলা ইনজেকশন আটকায়", () => {

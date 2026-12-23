@@ -20,6 +20,8 @@ iframe,video{pointer-events:none}
 
 type Sel = { tag: string; src?: string; alt?: string; href?: string; color?: string; bg?: string; /** এই সেকশনে ভিডিও/কাউন্টডাউন থাকলে তার এখনকার মান */ video?: string; countdown?: string };
 
+// এডিটরের পেজ iframe-এ, তাই "instanceof HTMLImageElement" সেখানে কখনো মেলে না
+const isImg = (el: Element): el is HTMLImageElement => el.tagName === "IMG";
 const isContent = (n: Element) => !/^(STYLE|SCRIPT|LINK)$/.test(n.tagName);
 
 /** পেজের কোন সেকশনের ভেতরে আছে — পুরো পেজ এক div-এ মোড়ানো থাকলে তার ভেতরের সেকশন ধরে */
@@ -95,8 +97,8 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
       video: videoIn(block)?.getAttribute("src") ?? (videoIn(block) ? "" : undefined),
       countdown: block?.querySelector<HTMLElement>("[data-lp-countdown]")?.dataset.lpCountdown,
       tag: el.tagName.toLowerCase(),
-      src: el instanceof HTMLImageElement ? el.getAttribute("src") || "" : undefined,
-      alt: el instanceof HTMLImageElement ? el.alt : undefined,
+      src: isImg(el) ? el.getAttribute("src") || "" : undefined,
+      alt: isImg(el) ? el.alt : undefined,
       href: a?.getAttribute("href") ?? undefined,
       color: rgbToHex(cs.color),
       bg: rgbToHex(cs.backgroundColor),
@@ -179,7 +181,7 @@ export default function LandingEditor({ id, html, font }: { id: string; html: st
     try {
       const [url] = await uploadFiles(files);
       mutate((el) => {
-        if (el instanceof HTMLImageElement) { el.src = url; el.removeAttribute("srcset"); }
+        if (isImg(el)) { el.src = url; el.removeAttribute("srcset"); }
         else el.style.backgroundImage = `url('${url}')`;
       });
     } catch (e) { setMsg((e as Error).message); }

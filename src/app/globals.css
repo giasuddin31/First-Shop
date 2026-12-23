@@ -39,3 +39,13 @@ body { @apply bg-white text-gray-900 antialiased; }
 
 /* আটকে থাকা হেডারের নিচে যেন পেজের শুরু ঢাকা না পড়ে (এক পেজ থেকে অন্য পেজে গেলে) */
 html:has(header.sticky) { scroll-padding-top: 5rem; }
+
+/* ল্যান্ডিং পেজের পেস্ট করা ডিজাইন: সাইটের রিসেট ও .card/.input-এর মতো ক্লাস যেন এতে না লাগে,
+   তাহলে এডিটরে যেমন দেখায় লাইভ পেজেও তেমনই দেখায় */
+@layer components {
+.landing-content { line-height: normal; }
+.landing-content :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, blockquote, figure, pre, a, b, strong, small, button, input, select, textarea, summary, fieldset, legend) { all: revert; }
+.landing-content :is(.btn-primary, .btn-accent, .btn-dark, .btn-outline, .btn-danger, .input, .label, .card) { all: revert-layer; }
+}
+/* রেডি সেকশনের নির্দেশনার লাইন শুধু এডিটরে */
+.landing-content [data-lp-hint] { display: none; }
