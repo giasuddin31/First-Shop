@@ -14,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const u = await requireAdmin();
   const pending = await pendingParts(u.permissions);
   return (
-    <div className="min-h-screen bg-gray-50 lg:flex">
+    <div className="admin-ui min-h-screen bg-white lg:flex">
       <AdminNav perms={u.permissions} />
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-end gap-3 border-b border-gray-200 bg-white pl-14 pr-3 sm:gap-4 sm:pr-4 lg:pl-6">

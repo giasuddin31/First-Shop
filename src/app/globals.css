@@ -24,6 +24,24 @@ body { @apply bg-white text-gray-900 antialiased; }
 
 }
 
+/* অ্যাডমিন প্যানেলের হালকা নীল কার্ড ডিজাইন। অ্যাডমিনের পেজগুলো teal/gray/brand ক্লাস ব্যবহার করে,
+   তাই এখানে শুধু রঙের মান বদলালেই সব পেজে লাগে; কাস্টমারের সাইটে কোনো প্রভাব নেই */
+.admin-ui {
+  --brand: #1f62a3;
+  --color-teal-50: #e8f1fb;
+  --color-teal-600: #2b74b8;
+  --color-teal-700: #1f62a3;
+  --color-teal-800: #1b5490;
+  --color-teal-900: #163f6b;
+  --color-gray-50: #edf3fa;
+  --color-gray-100: #e6edf5;
+  --color-gray-200: #dde6f0;
+  --color-gray-500: #5b6575;
+}
+@layer components {
+.admin-ui .card { @apply rounded-2xl border-gray-200 bg-[#f6f9fd] shadow-xs; }
+}
+
 /* পলিসি/অ্যাবাউট পেজের লেখা */
 @layer components {
 .prose-content h1 { @apply mb-4 text-2xl font-bold; }

@@ -16,7 +16,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <div key={sp.discarded} className="max-w-3xl space-y-6">
       <PageHeader title="সেটিংস"><Link href="/admin/theme" className="btn-outline text-sm">হেডার-ফুটারের কালার থিম →</Link></PageHeader>
       <Flash sp={sp} />
-      <SettingsForm settingKey="general" back="/admin/settings" values={general} title="সাইট ও যোগাযোগ" description="এই অংশ হোমপেজে দেখা যায়, তাই সেভ করলে আগে খসড়ায় জমা হয়।" fields={[
+      <SettingsForm id="general" settingKey="general" back="/admin/settings" values={general} title="সাইট ও যোগাযোগ" description="এই অংশ হোমপেজে দেখা যায়, তাই সেভ করলে আগে খসড়ায় জমা হয়।" fields={[
         { name: "siteName", label: "সাইটের নাম / ব্র্যান্ড" },
         { name: "tagline", label: "ট্যাগলাইন" },
         { name: "taglineEn", label: "ট্যাগলাইন (English)", hint: "ইংরেজির ঘরগুলো খালি রাখলে কাস্টমার ইংরেজিতে দেখলেও বাংলাটাই দেখাবে" },
@@ -37,7 +37,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "addressEn", label: "ঠিকানা (English — বাংলায় লেখা থাকলে)", type: "textarea", rows: 2 },
         { name: "mapEmbedUrl", label: "গুগল ম্যাপ embed লিংক", hint: "Google Maps-এ লোকেশন খুলে Share > Embed a map থেকে src=\"...\" অংশের লিংকটি দিন" },
       ]} />
-      <SettingsForm settingKey="checkout" back="/admin/settings" values={s.checkout} title="চেকআউট ও ফেক অর্ডার সুরক্ষা" fields={[
+      <SettingsForm id="checkout" settingKey="checkout" back="/admin/settings" values={s.checkout} title="চেকআউট ও ফেক অর্ডার সুরক্ষা" fields={[
         { name: "title", label: "চেকআউট ফর্মের শিরোনাম" },
         { name: "titleEn", label: "চেকআউট ফর্মের শিরোনাম (English)" },
         { name: "buttonText", label: "অর্ডার বাটনের লেখা" },
