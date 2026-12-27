@@ -16,6 +16,10 @@ export async function generateMetadata() {
   };
 }
 
+export async function generateViewport() {
+  return { themeColor: (await getSettings("general")).general.primaryColor };
+}
+
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return <ShopShell>{children}</ShopShell>;
 }

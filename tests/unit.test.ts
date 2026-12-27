@@ -55,6 +55,15 @@ test("রেট লিমিট সীমার পরে আটকায়", (
   assert.equal(rateLimit(key, 3, 60_000), false);
 });
 
+test("Android অ্যাপের ফিঙ্গারপ্রিন্ট পেস্ট করা লেখা থেকে ঠিকমতো পড়ে", async () => {
+  const { parseFingerprints } = await import("../src/lib/android-app");
+  const hex = "ab".repeat(32);
+  const colon = Array(32).fill("AB").join(":");
+  assert.deepEqual(parseFingerprints(`SHA-256: ${colon}\n${hex}`), [colon]);
+  assert.deepEqual(parseFingerprints("SHA-1: " + Array(20).fill("AB").join(":")), []);
+  assert.deepEqual(parseFingerprints(""), []);
+});
+
 test("প্রোফাইল ছবি: ৪০০×৪০০ WebP হয়, ছবি না হলে বা বড় হলে এরর", async () => {
   const sharp = (await import("sharp")).default;
   const { processAvatar, AVATAR_MAX_BYTES } = await import("../src/lib/uploads");

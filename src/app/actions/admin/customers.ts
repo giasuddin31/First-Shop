@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { grantRewards } from "@/lib/points";
+import { deleteCustomerData } from "@/lib/customer-delete";
+import { UserError } from "@/lib/stock";
 
 /** হাতে পয়েন্ট যোগ/বিয়োগ (যেমন ফোনে অর্ডার বা বিশেষ বোনাস) */
 export async function adjustPoints(form: FormData) {
@@ -33,4 +35,18 @@ export async function setRewardStatus(form: FormData) {
   const back = String(form.get("_back") || "");
   revalidatePath("/admin/customers");
   redirect(back.startsWith("/admin/") ? back : `/admin/customers/${r.customerId}?saved=1`);
+}
+
+/** কাস্টমার ফোন/WhatsApp-এ অনুরোধ করলে অ্যাডমিন থেকে তার তথ্য মুছে ফেলা */
+export async function deleteCustomer(form: FormData) {
+  await requireAdmin("customers.delete");
+  const id = String(form.get("id"));
+  try {
+    await deleteCustomerData(id);
+  } catch (e) {
+    if (e instanceof UserError) redirect(`/admin/customers/${id}?error=` + encodeURIComponent("এই কাস্টমারের চলমান অর্ডার আছে। ডেলিভারি বা ক্যান্সেলের পর মুছুন।"));
+    throw e;
+  }
+  revalidatePath("/admin/customers");
+  redirect("/admin/customers?deleted=1");
 }

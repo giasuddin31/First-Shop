@@ -7,8 +7,8 @@ import { getSetting } from "@/lib/settings";
 import { dateTime, STATUS_COLOR, STATUS_LABEL, taka } from "@/lib/format";
 import Flash, { PageHeader } from "@/components/admin/Flash";
 import Avatar from "@/components/shop/Avatar";
-import { SubmitButton } from "@/components/admin/ui";
-import { adjustPoints, setRewardStatus } from "@/app/actions/admin/customers";
+import { ConfirmSubmit, SubmitButton } from "@/components/admin/ui";
+import { adjustPoints, deleteCustomer, setRewardStatus } from "@/app/actions/admin/customers";
 
 export default async function CustomerDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const u = await requireAdmin("customers.view");
@@ -115,6 +115,13 @@ export default async function CustomerDetail({ params, searchParams }: { params:
               {!c.pointLogs.length && <li className="text-gray-500">কিছু নেই</li>}
             </ul>
           </section>
+          {can(u.permissions, "customers.delete") && (
+            <section className="card p-4">
+              <h2 className="mb-2 font-semibold">অ্যাকাউন্ট মুছে ফেলা</h2>
+              <p className="mb-3 text-xs text-gray-500">কাস্টমার নিজে অনুরোধ করলে ব্যবহার করুন। নাম, ঠিকানা, ছবি, পয়েন্ট ও গিফট মুছে যাবে, আর ফেরত আসবে না। অর্ডারের টাকার হিসাব থাকবে।</p>
+              <form action={deleteCustomer}><input type="hidden" name="id" value={c.id} /><ConfirmSubmit>অ্যাকাউন্ট মুছুন</ConfirmSubmit></form>
+            </section>
+          )}
         </aside>
       </div>
     </div>
