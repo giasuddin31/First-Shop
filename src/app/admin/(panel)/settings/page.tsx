@@ -10,7 +10,7 @@ export const metadata = { title: "সেটিংস" };
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin("settings.edit");
   const sp = await searchParams;
-  const [{ general }, s] = await Promise.all([getDraftSettings("general"), getSettings("checkout", "notifications", "courier", "rewards")]);
+  const [{ general }, s] = await Promise.all([getDraftSettings("general"), getSettings("checkout", "notifications", "courier", "rewards", "app")]);
   return (
     // খসড়া বাতিল করলে ফর্মের ঘরগুলো যেন লাইভ মানে ফেরে, তাই key
     <div key={sp.discarded} className="max-w-3xl space-y-6">
@@ -65,6 +65,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { name: "giftNameEn", label: "গিফটের নাম (English)" },
         { name: "note", label: "কাস্টমারকে দেখানো লেখা", type: "textarea" },
         { name: "noteEn", label: "কাস্টমারকে দেখানো লেখা (English)", type: "textarea" },
+      ]} />
+      <SettingsForm id="app" settingKey="app" back="/admin/settings" values={s.app} title="Android অ্যাপ (Play Store)" description="অ্যাপ আর সাইট যে একই মালিকের, সেটা Google এই কোড দিয়ে মিলিয়ে দেখে। না দিলে অ্যাপের উপরে ব্রাউজারের ঠিকানা দেখা যায়।" fields={[
+        { name: "certSha256", label: "SHA-256 certificate fingerprint", type: "textarea", rows: 3, placeholder: "AB:CD:12:...", hint: "Play Console-এর App signing পাতা থেকে কপি করুন। একাধিক হলে আলাদা লাইনে দিন।" },
       ]} />
       <SettingsForm settingKey="courier" back="/admin/settings" values={s.courier} title="কুরিয়ার (Steadfast / Pathao / RedX / Paperfly / eCourier / CarryBee)" description={<>API দিলে অর্ডার পেজ থেকে এক ক্লিকে পার্সেল বুক হবে, কুরিয়ারের স্ট্যাটাস (ডেলিভারড/রিটার্ন) নিজে থেকে অর্ডারে আসবে, আর কাস্টমারের আগের ডেলিভারি রেকর্ড দেখা যাবে। Steadfast webhook URL: <code>/api/courier/steadfast</code></>} fields={[
         { name: "steadfastEnabled", label: "Steadfast চালু", type: "checkbox" },

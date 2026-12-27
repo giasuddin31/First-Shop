@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n/server";
@@ -22,6 +23,9 @@ export default async function ContentPage({ params }: Props) {
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="mb-6 text-3xl font-bold">{p.title}</h1>
       <div className="prose-content text-gray-800" dangerouslySetInnerHTML={{ __html: p.content }} />
+      {slug === "privacy-policy" && (
+        <p className="mt-6"><Link href="/account/delete" className="text-brand underline">{t("অ্যাকাউন্ট ও তথ্য মুছে ফেলা")}</Link></p>
+      )}
       <p className="mt-8 text-xs text-gray-500">{t("সর্বশেষ আপডেট")}: {p.updatedAt.toLocaleDateString(lang === "en" ? "en-GB" : "bn-BD", { timeZone: "Asia/Dhaka", ...(lang === "en" ? { day: "numeric", month: "long", year: "numeric" } : {}) })}</p>
     </div>
   );

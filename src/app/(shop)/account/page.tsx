@@ -144,6 +144,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
               </ul>
             </section>
           )}
+          <Link href="/account/delete" className="block text-center text-sm text-red-600 underline">{t("অ্যাকাউন্ট মুছে ফেলুন")}</Link>
         </aside>
       </div>
     </div>

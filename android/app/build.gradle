@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ডোমেইন ছাড়া বিল্ড আটকায়, যাতে ভুল ঠিকানার অ্যাপ Play Store-এ না যায়
+def siteHost = (findProperty('siteHost') ?: '').trim()
+if (!(siteHost ==~ /([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}/)) {
+    throw new GradleException("siteHost ঠিক নেই: '${siteHost}' — gradle.properties-এ ডোমেইন দিন, যেমন siteHost=myshop.com")
+}
+
+def signingFile = rootProject.file('keystore.properties')
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.nittosongsar.shop'
+    compileSdk 36
+
+    defaultConfig {
+        // পাবলিশের পর আর বদলানো যায় না; সাইটের src/lib/android-app.ts-এর সাথে মিলতে হবে
+        applicationId 'com.nittosongsar.shop'
+        minSdk 24
+        targetSdk 36
+        versionCode findProperty('versionCode') as int
+        versionName findProperty('versionName')
+        manifestPlaceholders = [siteHost: siteHost]
+        resValue 'string', 'asset_statements', groovy.json.JsonOutput.toJson(groovy.json.JsonOutput.toJson([[
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target  : [namespace: 'web', site: "https://${siteHost}".toString()],
+        ]]))
+    }
+
+    signingConfigs {
+        if (signingFile.exists()) {
+            release {
+                storeFile rootProject.file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (signingFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

@@ -6,6 +6,8 @@ import { normalizePhone } from "@/lib/format";
 import { clientInfo } from "@/lib/request";
 import { rateLimit } from "@/lib/rate-limit";
 import { deleteAvatar, saveAvatar } from "@/lib/uploads";
+import { deleteCustomerData } from "@/lib/customer-delete";
+import { UserError } from "@/lib/stock";
 import { revalidatePath } from "next/cache";
 import {
   CUSTOMER_LOCK_MINUTES, CUSTOMER_MAX_FAILED, createCustomerSession, currentCustomer,
@@ -87,6 +89,22 @@ export async function updateCustomerProfile(form: FormData) {
   const address = str(form, "address").slice(0, 300);
   if (name) await db.customer.update({ where: { id: c.id }, data: { name, address: address || c.address } });
   redirect("/account?saved=1");
+}
+
+/** কাস্টমার নিজেই নিজের অ্যাকাউন্ট মুছে ফেলে (পাসওয়ার্ড দিয়ে নিশ্চিত করে) */
+export async function deleteMyAccount(_: AccountState, form: FormData): Promise<AccountState> {
+  const c = await currentCustomer();
+  if (!c) redirect("/account/login");
+  if (!rateLimit(`cdelete:${c.id}`, 5, 15 * 60_000)) return { error: "অনেকবার চেষ্টা হয়েছে, ১৫ মিনিট পর আবার চেষ্টা করুন" };
+  if (!c.passwordHash || !(await verifyPassword(String(form.get("password") || ""), c.passwordHash))) return { error: "পাসওয়ার্ড ভুল" };
+  try {
+    await deleteCustomerData(c.id);
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
+  }
+  await destroyCustomerSession();
+  redirect("/account/delete?done=1");
 }
 
 export type AvatarState = { error?: string; ok?: string } | undefined;

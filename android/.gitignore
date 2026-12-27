@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# সাইনিং কী ও পাসওয়ার্ড কখনো GitHub-এ যাবে না
+keystore.properties
+*.jks
+*.keystore

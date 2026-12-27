@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { customerLogin, customerSetPassword, type AccountState } from "@/app/actions/account";
+import { customerLogin, customerSetPassword, deleteMyAccount, type AccountState } from "@/app/actions/account";
 import { useT } from "./LangProvider";
 
 function Err({ s }: { s: AccountState }) {
@@ -42,6 +42,19 @@ export function SetPasswordForm({ token }: { token?: string }) {
       <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {t("পাসওয়ার্ড দেখাও")}</label>
       <Err s={state} />
       <button disabled={pending} className="btn-accent w-full py-3">{(pending ? t("অপেক্ষা করুন...") : t("অ্যাকাউন্ট চালু করুন"))}</button>
+    </form>
+  );
+}
+
+export function DeleteAccountForm() {
+  const [state, action, pending] = useActionState(deleteMyAccount, undefined);
+  const t = useT();
+  return (
+    <form action={action} className="space-y-3">
+      <div><label className="label" htmlFor="d-pw">{t("নিশ্চিত করতে পাসওয়ার্ড দিন")}</label><input id="d-pw" name="password" type="password" autoComplete="current-password" required className="input" /></div>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-1" /> {t("আমি বুঝেছি, মুছে ফেললে পয়েন্ট ও গিফট আর ফেরত পাওয়া যাবে না।")}</label>
+      <Err s={state} />
+      <button disabled={pending} className="btn-danger w-full py-3">{pending ? t("অপেক্ষা করুন...") : t("অ্যাকাউন্ট মুছে ফেলুন")}</button>
     </form>
   );
 }

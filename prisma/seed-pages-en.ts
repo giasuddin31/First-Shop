@@ -19,13 +19,15 @@ export const PAGES_EN: Record<string, { titleEn: string; contentEn: string }> = 
   },
   "privacy-policy": {
     titleEn: "Privacy Policy",
-    contentEn: `<p>This privacy policy explains what information we collect when you use our website or place an order, why we collect it, and how we keep it safe. By using the website you agree to this policy.</p>
+    contentEn: `<p>This privacy policy covers the <b>Nitto Songsar</b> website and Android app. It explains what information we collect when you use our website or app or place an order, why we collect it, and how we keep it safe. By using the website you agree to this policy.</p>
 <h2>1. Information we collect</h2>
 <ul>
 <li><b>Order information:</b> name, mobile number, delivery address, district and any note you add.</li>
+<li><b>Account information:</b> if you activate an account, your password (stored encrypted), points and gifts, and a profile photo if you add one.</li>
+<li><b>Payment information:</b> if you pay online, the transaction number, amount and method. We never see or store card numbers or PINs.</li>
 <li><b>Incomplete checkout information:</b> if you enter your number on the checkout form but do not finish the order, it may be kept so that we can help you.</li>
 <li><b>Technical information:</b> IP address, browser and device type, pages visited — for security and to prevent fake orders.</li>
-<li><b>Cookies and tracking:</b> we use tools such as Facebook Pixel and Google Analytics, which collect visit and purchase statistics through cookies.</li>
+<li><b>Cookies and tracking:</b> we use tools such as Facebook Pixel, Google Analytics and TikTok Pixel, which collect visit and purchase statistics through cookies.</li>
 </ul>
 <h2>2. Why we use it</h2>
 <ul>
@@ -38,11 +40,14 @@ export const PAGES_EN: Record<string, { titleEn: string; contentEn: string }> = 
 <p>We <b>do not sell</b> your personal information. It is shared only when needed:</p>
 <ul>
 <li><b>Courier companies:</b> name, phone and address for delivery.</li>
-<li><b>Advertising and analytics platforms</b> (such as Meta, Google): information like phone numbers is sent only in encrypted (hashed) form.</li>
+<li><b>Payment gateway (SSLCommerz):</b> name, phone, address and amount when you pay online.</li>
+<li><b>SMS service:</b> your mobile number, to send order updates or verification codes.</li>
+<li><b>Advertising and analytics platforms</b> (such as Meta, Google, TikTok): information like phone numbers is sent only in encrypted (hashed) form.</li>
 <li><b>Legal requirements:</b> when lawfully requested by government authorities.</li>
 </ul>
 <h2>4. How long we keep it</h2>
-<p>Information is kept as long as it is needed for orders and accounts. You can ask us to delete your information (except data we are legally required to keep).</p>
+<p>Information is kept as long as it is needed for orders and accounts. </p>
+<p>You can <a href="/account/delete">delete your account and information</a> yourself from your account. This removes your name, address, password, photo, points and gifts. For finished orders we keep the order number, products, amounts, district and mobile number, for our accounts and to prevent fake orders.</p>
 <h2>5. Your rights</h2>
 <p>Contact us to find out what information we hold about you, to correct it, or to stop marketing messages.</p>
 <h2>6. Changes to this policy</h2>
